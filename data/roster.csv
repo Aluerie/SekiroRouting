@@ -1,0 +1,51 @@
+key,name,emoji,label,group,npcs,memory,place,after,gone_after,start_flag,kill_flag
+genichiro_tutorial,Genichiro (Tutorial),🏹,Genichiro (Tut.),genichiro_tutorial,71000000,0,tutorial,,,11125810,11120803
+kawarada,General Kawarada,🪖,Kawarada,general,10200000,0,outskirts,genichiro_tutorial,dragon,9201,11100300
+ogre_1,Chained Ogre (Outskirts),👹,Ogre 1,ogre,50202000,0,outskirts,genichiro_tutorial,dragon,9203,11100310
+tenzen,General Tenzen,🪖,Tenzen,general,10200010,0,outskirts,ogre_1,dragon,9201,11100301
+ako,Headless Ako,👻,Ako,headless,13500000,0,outskirts,ogre_1,,9204,11100330
+gyoubu,Gyoubu,🏇,Gyoubu,gyoubu,50800000,1,outskirts,ogre_1,,11105801,9301
+enshin,Enshin of Misen,🥋,Enshin,enshin,10500001,0,hirata_1,genichiro_tutorial,,9201,11000330
+juzou_1,Juzou,🍺,Juzou 1,drunkard,10700000,0,hirata_1,enshin,,9201,11000300
+butterfly,Lady Butterfly,🦋,Lady Butterfly,butterfly,50900000+50900001,1,hirata_1,juzou_1,,11005801,9302
+bull_1,Blazing Bull,🐂,Blazing Bull,bull,13700000,0,castle,gyoubu,dragon,9203,11110440
+matsumoto,General Matsumoto,🪖,Matsumoto,general,10202000,0,castle,bull_1,genichiro+monkeys+ape+fake_monk,9201,11110410
+genichiro,Genichiro (Castle),⚡,Genichiro,genichiro,71001000+71100000,1,castle,bull_1,,11115801,9303
+elite_1,Ashina Elite Jinsuke,🗡️,Elite 1,elite,14000200,0,castle,bull_1,genichiro+monkeys+ape+fake_monk,9201,11110504
+spears_1,Seven Spears Shikibu,🍢,Seven Spears 1,seven_spears,10210000,0,reservoir,bull_1,dragon,9201,11120530
+longswordsman,Lone Shadow Longswordsman,🥷,Longswordsman,lone_shadow,14704000,0,reservoir,bull_1,dragon,9201,11120450
+shichimen_1,Shichimen (Dungeon),🎭,Shichimen 1,shichimen,10800000,0,dungeon,bull_1,,9204,11300200
+armored,Armored Warrior,🛡️,Roberto,armored,,0,senpou,bull_1,,9201,12000400
+senun,Centipede Sen'un,🐛,Sen'un,centipede,10400000,0,senpou,armored,,9203,12000279
+monkeys,Folding Screen Monkeys,🙈,Monkeys,monkeys,,1,senpou,armored+genichiro,,12005801,9305
+shirafuji,Snake Eyes Shirafuji,🐍,Shirafuji,snake_eyes,11910000,0,valley,bull_1,,9201,11700200
+giraffe,Centipede Giraffe,🐛,Giraffe,centipede,10401000,0,valley,genichiro,,11705221,11700425
+ape,Guardian Ape,🦧,Guardian Ape,ape,51000000x2,1,valley,giraffe,,11705801,9304
+gokan,Headless Gokan,👻,Gokan,headless,13501000,0,valley,fake_monk,,9204,11700500
+shirahagi,Snake Eyes Shirahagi,🐍,Shirahagi,snake_eyes,11911000,0,depths,bull_1,,9201,11700201
+duo_ape,Headless Ape,🦍,Duo Ape,duo_ape,51000100,1,depths,ape+shirahagi,,11705851,9307
+shichimen_2,Shichimen (Depths),🎭,Shichimen 2,shichimen,10802000,0,depths,duo_ape,,9204,11700520
+gachiin,Headless Gachiin,👻,Gachiin,headless,13502000,0,mibu,shirahagi,,9204,11500680
+tokujiro,Tokujiro,🍺,Tokujiro,drunkard,10703000,0,mibu,shirahagi,,9201,11500490
+mist_noble,Mist Noble,🌫️,Mist Noble,mist_noble,13001000,0,mibu,shirahagi,,9201,11500200
+orin,O'Rin of the Water,🪕,O'Rin,orin,70000000,0,mibu,mist_noble,,9204,11500690
+fake_monk,Corrupted Monk (Mibu),🧢,Fake Monk,fake_monk,50001000,1,mibu,mist_noble,,11505801,9306
+owl,Owl (Castle),🦉,Owl,owl,50600000,1,castle,genichiro+monkeys+ape+fake_monk,,11115851,9308
+masanaga_1,Lone Shadow Masanaga (Castle),🥷,Masanaga 1,lone_shadow,14701006,0,castle,genichiro+monkeys+ape+fake_monk,dragon,9201,11110316
+vilehand,Lone Shadow Vilehand,🥷,Vilehand,lone_shadow,14701005,0,castle,genichiro+monkeys+ape+fake_monk,,9201,11110305
+ungo,Headless Ungo,🌊,Ungo,underwater_headless,13400000,0,castle,fake_monk,,9204,11110660
+masanaga_2,Lone Shadow Masanaga (Hirata 2),🥷,Masanaga 2,lone_shadow,14703002,0,hirata_2,owl+butterfly,,9201,11000353
+juzou_2,Juzou (Hirata 2),🍺,Juzou 2,drunkard,10704000,0,hirata_2,owl+butterfly,,9201,11000301
+father,Owl (Father),🎅,Father,father,50601010@7120,1,hirata_2,juzou_2,,11005901,9317
+true_monk,Corrupted Monk (Fountainhead),🪷,True Monk,true_monk,50000000,1,fountainhead,owl,,12505951,9309
+bull_2,Sakura Bull,🐂,Sakura Bull,bull,13800000,0,fountainhead,true_monk,,9203,12500570
+shichimen_3,Shichimen (Fountainhead),🎭,Shichimen 3,shichimen,10801000,0,fountainhead,true_monk,,9204,12500580
+shizu,Okami Leader Shizu,🌸,Shizu,shizu,13100310,0,fountainhead,true_monk,,9201,12500406
+yashariku,Headless Yashariku,🌊,Yashariku,underwater_headless,13401000,0,fountainhead,true_monk,,,12500550
+dragon,Divine Dragon,🐲,Divine Dragon,dragon,,1,fountainhead,true_monk,,12505801,9310
+elite_2,Ashina Elite Ujinari,🗡️,Elite 2,elite,14004200,0,castle,dragon,,9201,11110511
+ogre_2,Chained Ogre (Castle),👹,Ogre 2,ogre,50200010,0,castle,dragon,,9203,11110620
+spears_2,Seven Spears Shume,🍢,Seven Spears 2,seven_spears,10211000,0,reservoir,dragon,,9201,11120521
+isshin,Sword Saint Isshin,😇,Isshin,isshin,71101000+54000000,1,reservoir,dragon,,11125831,9312
+shigekichi,Shigekichi,🍺,Shigekichi,drunkard,10701000,0,outskirts,dragon,,9201,11100480
+demon,Demon of Hatred,😈,Demon,demon,70200000,1,outskirts,dragon,,11105901,9313

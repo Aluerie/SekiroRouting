@@ -1,15 +1,21 @@
-"""Search for the fastest All Unique Bosses order, choosing which version of each repeated boss to fight.
+"""Search for the fastest order of a Sekiro boss run, choosing which version of each repeated boss to fight.
 
-Counts fights and travel. Pickups, dialogues, skill points and stealth deathblows are not modelled yet.
+The run's rules pick the bosses (All Memories, All Unique Bosses or All Bosses), the ending (normal or Shura),
+Attack Power (normal levelling or UDB), skills and the sword rule. Counts fights and travel. Pickups, dialogues,
+skill points and stealth deathblows are not modelled yet.
 """
 
 import argparse
 import base64
+import itertools
 import statistics
-from functools import cache, lru_cache
+from dataclasses import dataclass
+from functools import cache, cached_property
 from pathlib import Path
+from xml.sax.saxutils import escape
 
-from model import AP, ROSTER, paces, read, seconds
+from model import AP, ROSTER, read, seconds
+from model import paces as measured_paces
 
 # Guessed travel times, used until travel.csv has a measured one.
 WALK = 30  # to a boss in the same place
@@ -24,6 +30,10 @@ ICON_HEADER = (
     b"System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
     b"\5\1\0\0\0\x15System.Drawing.Bitmap\1\0\0\0\4Data\7\2\2\0\0\0\t\3\0\0\0\x0f\3\0\0\0"
 )
+RULES_VARIABLE = "Rules"  # the LiveSplit custom variable that records the rules of a splits file
+
+BOSS_SETS = {"memories": "All Memories", "unique": "All Unique Bosses", "all": "All Bosses"}
+SWORD = {"based": "Sword-Based", "only": "Sword Only"}
 
 
 def split(text):
@@ -37,20 +47,164 @@ GONE = {k: split(r["gone_after"]) for k, r in ROSTER.items()}
 GROUP = {k: r["group"] for k, r in ROSTER.items()}
 
 
-def required():
-    """Return every memory boss and every boss that blocks the way to one."""
-    result, queue = set(), list(MEMORIES)
-    while queue:
-        key = queue.pop()
-        if key not in result:
-            result.add(key)
-            queue += AFTER[key]
-    return frozenset(result)
+@dataclass(frozen=True)
+class Rules:
+    """The category and restrictions of a run. NG+0, charmless, with the Demon Bell and no hit in every case."""
+
+    bosses: str = "unique"  # a key of BOSS_SETS
+    ending: str = "normal"  # "normal" or "shura"
+    udb: bool = False  # Attack Power stays at 1: no memory is spent
+    skills: bool = True  # skills such as the carps and Mikiri are allowed
+    sword: str = "based"  # "based": Gachiin and Bloodsmoke allowed for stealth; "only": no tools at all
+
+    def category(self):
+        """Return the category, such as "All Bosses Shura"."""
+        return BOSS_SETS[self.bosses] + (" Shura" if self.ending == "shura" else "")
+
+    def restrictions(self):
+        """Return the restrictions, such as "Sword Only, No Skills, UDB, No Hit"."""
+        parts = [SWORD[self.sword], *([] if self.skills else ["No Skills"]), "UDB" if self.udb else "NKC + DB"]
+        return ", ".join([*parts, "No Hit"])
+
+    def text(self):
+        """Return the category and restrictions on one line, as stored in splits files."""
+        return f"{self.category()}; {self.restrictions()}"
+
+    @classmethod
+    def parse(cls, text):
+        """Read the rules back from text().
+
+        Splits files from before the rules were recorded have no text: they were All Unique Bosses, Sword-Based.
+        """
+        if not text:
+            return cls()
+        category, _, restrictions = text.partition("; ")
+        shura = category.endswith(" Shura")
+        name = category.removesuffix(" Shura")
+        bosses = next((k for k, v in BOSS_SETS.items() if v == name), None)
+        parts = set(restrictions.split(", "))
+        sword = next((k for k, v in SWORD.items() if v in parts), None)
+        if bosses is None or sword is None:
+            raise ValueError(f"Unknown rules: {text!r}")
+        ending = "shura" if shura else "normal"
+        return cls(bosses, ending, "UDB" in parts, "No Skills" not in parts, sword)
 
 
-REQUIRED = required()
-# Groups without a required member leave a choice.
-CHOICES = {g: [k for k in ROSTER if GROUP[k] == g] for g in set(GROUP.values()) - {GROUP[k] for k in REQUIRED}}
+class Plan:
+    """Which bosses a run allows, needs and lets you choose from, and what each fight and trip costs."""
+
+    def __init__(self, rules):
+        self.rules = rules
+        self.allowed = self._allowed()
+        # Choosing Shura ends the game, so its bosses come last.
+        self.finale = frozenset(k for k in self.allowed if ROSTER[k]["ending"] == "shura")
+        self.required = self._required()
+        # Groups without a required member leave a choice.
+        groups = {GROUP[k] for k in self.allowed} - {GROUP[k] for k in self.required}
+        choices = groups if rules.bosses == "unique" else set()
+        self.choices = {g: [k for k in self.allowed if GROUP[k] == g] for g in choices}
+        self.targets = len(self.required) + len(self.choices)
+        self._cost = cache(self._fight)
+
+    def _allowed(self):
+        """Bosses of this ending: not those of the other ending, nor any that need one of them first."""
+        allowed = {k for k, r in ROSTER.items() if r["ending"] in ("", self.rules.ending)}
+        while dropped := {k for k in allowed if not AFTER[k] <= allowed}:
+            allowed -= dropped
+        return frozenset(allowed)
+
+    def _required(self):
+        """Every boss of the boss set, and every boss that blocks the way to one."""
+        if self.rules.bosses == "all":
+            return self.allowed
+        result, queue = set(), list((MEMORIES & self.allowed) | self.finale)
+        while queue:
+            key = queue.pop()
+            if key not in result:
+                result.add(key)
+                queue += AFTER[key]
+        return frozenset(result)
+
+    def role(self, key):
+        """Return what a boss is to this run: memory, road-block, finale, choice, not needed or not reachable."""
+        if key not in self.allowed:
+            return "not reachable"
+        if key in self.finale:
+            return "finale"
+        if key in self.required:
+            return "memory" if key in MEMORIES else "road-block" if self.rules.bosses != "all" else "boss"
+        return "choice" if GROUP[key] in self.choices else "not needed"
+
+    def attack_power(self, done):
+        """Return Attack Power after the given bosses: every memory is spent right away, unless the run is UDB."""
+        return 1 if self.rules.udb else min(1 + len(done & MEMORIES), max(AP))
+
+    def _fight(self, key, time, ap):
+        return seconds(key, time, ap, self.rules.skills, self.rules.sword)
+
+    def cost(self, key, done):
+        """Return the fight time of a boss at this point of the run."""
+        return self._cost(key, time_of_day(key, done), self.attack_power(done))
+
+    @cached_property
+    def paces(self):
+        """Return {boss: pace} for the bosses with a measured time."""
+        return measured_paces(self.rules.sword)
+
+    def travel(self, origin, key):
+        """Return (seconds, True if measured) for the trip from the previous boss."""
+        return travel(origin, key, self.rules.sword)
+
+    def options(self, done, forced=()):
+        """Return the bosses that can and need to be fought next."""
+        groups = {GROUP[k] for k in done}
+        targets_done = (self.required - self.finale) <= done and all(g in groups for g in self.choices)
+        return [
+            k
+            for k in self.allowed
+            if k not in done
+            and (k in self.required or (GROUP[k] in self.choices and GROUP[k] not in groups))
+            and AFTER[k] <= done
+            and not (GONE[k] and GONE[k] <= done)
+            and (k not in self.finale or targets_done)
+            and not any(b == k and a not in done for a, b in forced)
+        ]
+
+    def dead(self, done):
+        """Return True when a boss the run still needs is gone for good."""
+        for key in self.required - done:
+            if GONE[key] and GONE[key] <= done:
+                return True
+        groups = {GROUP[k] for k in done}
+        return any(
+            g not in groups and all(GONE[k] and GONE[k] <= done for k in members) for g, members in self.choices.items()
+        )
+
+    def search(self, forced=(), width=200):
+        """Return (seconds, order), or None without a legal route.
+
+        Beam search: after every fight it keeps the fastest partial routes for each set of dead memory bosses.
+        Routes that can no longer finish are dropped. A higher width checks more routes and takes longer.
+        """
+        beam = [(0.0, (), frozenset())]
+        for _ in range(self.targets):
+            found = {}
+            for spent, order, done in beam:
+                last = order[-1] if order else "start"
+                for key in self.options(done, forced):
+                    now = done | {key}
+                    if self.dead(now):
+                        continue
+                    time = spent + self.travel(last, key)[0] + self.cost(key, done)
+                    if (now, key) not in found or time < found[now, key][0]:
+                        found[now, key] = (time, (*order, key), now)
+            buckets = {}
+            for state in sorted(found.values(), key=lambda s: s[0]):
+                bucket = buckets.setdefault(state[2] & MEMORIES, [])
+                if len(bucket) < width:
+                    bucket.append(state)
+            beam = [state for bucket in buckets.values() for state in bucket]
+        return min(beam)[:2] if beam else None
 
 
 def time_of_day(key, done):
@@ -64,79 +218,35 @@ def time_of_day(key, done):
     return "evening" if progress >= 3 else "noon" if progress else "morning"
 
 
-def attack_power(done):
-    """Return Attack Power after the given bosses: every memory is spent right away."""
-    return min(1 + len(done & MEMORIES), max(AP))
-
-
-fight_time = lru_cache(maxsize=None)(seconds)
-
-
-def cost(key, done):
-    """Return the fight time of a boss at this point of the run."""
-    return fight_time(key, time_of_day(key, done), attack_power(done))
-
-
-@lru_cache
+@cache
 def measured_travel():
-    """Return {(from, to): seconds} for every measured trip."""
-    return {(r["from"], r["to"]): float(r["seconds"]) for r in read("travel.csv")}
+    """Return {(from, to, sword rule): seconds} for every measured trip."""
+    return {(r["from"], r["to"], r["sword"]): float(r["seconds"]) for r in read("travel.csv")}
 
 
 @cache
-def travel(origin, key):
+def travel(origin, key, sword):
     """Return (seconds, True if measured) for the trip from the previous boss.
 
-    A trip from another place starts with a teleport, so any measured trip from elsewhere is a good estimate.
+    Trips measured under the same sword rule come first. A trip from another place starts with a teleport, so any
+    measured trip from elsewhere is a good estimate.
     """
     trips = measured_travel()
-    if (origin, key) in trips:
-        return trips[origin, key], True
     place = ROSTER[key]["place"]
-    if origin != "start" and ROSTER[origin]["place"] == place:
-        return WALK, False
-    similar = [t for (a, b), t in trips.items() if b == key and a != "start" and ROSTER[a]["place"] != place]
-    return (statistics.median(similar), True) if similar else (WALK + TELEPORT, False)
-
-
-def options(done, forced):
-    """Return the bosses that can and need to be fought next."""
-    groups = {GROUP[k] for k in done}
-    return [
-        k
-        for k in ROSTER
-        if k not in done
-        and (k in REQUIRED or (GROUP[k] in CHOICES and GROUP[k] not in groups))
-        and AFTER[k] <= done
-        and not (GONE[k] and GONE[k] <= done)
-        and not any(b == k and a not in done for a, b in forced)
-    ]
-
-
-def search(forced=(), width=200):
-    """Return (seconds, order), or None without a legal route.
-
-    Beam search: after every fight it keeps the fastest partial routes for each set of dead memory bosses.
-    A higher width checks more routes and takes longer.
-    """
-    total = len(REQUIRED) + len(CHOICES)
-    beam = [(0.0, (), frozenset())]
-    for _ in range(total):
-        found = {}
-        for spent, order, done in beam:
-            last = order[-1] if order else "start"
-            for key in options(done, forced):
-                now = done | {key}
-                time = spent + travel(last, key)[0] + cost(key, done)
-                if (now, key) not in found or time < found[now, key][0]:
-                    found[now, key] = (time, (*order, key), now)
-        buckets = {}
-        for state in sorted(found.values(), key=lambda s: s[0]):
-            bucket = buckets.setdefault(state[2] & MEMORIES, [])
-            if len(bucket) < width:
-                bucket.append(state)
-        beam = [state for bucket in buckets.values() for state in bucket]
-    return min(beam)[:2] if beam else None
+    for rule in (sword, *(r for r in SWORD if r != sword)):
+        if (origin, key, rule) in trips:
+            return trips[origin, key, rule], True
+        if origin != "start" and ROSTER[origin]["place"] == place:
+            continue
+        similar = [
+            t
+            for (a, b, r), t in trips.items()
+            if b == key and r == rule and a != "start" and ROSTER[a]["place"] != place
+        ]
+        if similar:
+            return statistics.median(similar), True
+    same_place = origin != "start" and ROSTER[origin]["place"] == place
+    return (WALK if same_place else WALK + TELEPORT), False
 
 
 def steps(order):
@@ -144,18 +254,13 @@ def steps(order):
     return [(key, frozenset(order[:i])) for i, key in enumerate(order)]
 
 
-def rules():
+def rules_table(plan):
     """Return a Markdown table with what every boss needs, what it blocks and when it disappears."""
     lines = ["| Boss | Role | Needs | Blocks | Disappears after |", "|---|---|---|---|---|"]
     for key, row in ROSTER.items():
         blocks = [k for k in ROSTER if key in AFTER[k]]
-        if key in MEMORIES:
-            role = "memory"
-        elif key in REQUIRED:
-            role = "road-block"
-        else:
-            role = "choice" if GROUP[key] in CHOICES else "not needed"  # its group already has a required boss
-        gone = "road-block" if key in REQUIRED and blocks else " + ".join(sorted(GONE[key])) or "never"
+        role = plan.role(key)
+        gone = "road-block" if role == "road-block" and blocks else " + ".join(sorted(GONE[key])) or "never"
         needs = " + ".join(sorted(AFTER[key])) or "-"
         lines.append(f"| {row['name']} (`{key}`) | {role} | {needs} | {', '.join(blocks) or '-'} | {gone} |")
     return "\n".join(lines)
@@ -218,65 +323,101 @@ def segment_name(kind, key):
     return f"-To {label}" if kind == "go" else f"{{{label}}} Fight"
 
 
-def livesplit(order):
+def livesplit(order, rules):
     """Return a LiveSplit file with a travel segment and a fight segment per boss, split by SoulSplitter v2.
 
-    The category stays empty, because LiveSplit 1.8.37 can freeze at startup while it looks one up on speedrun.com.
+    The rules are kept in a custom variable. The category stays empty, because LiveSplit 1.8.37 can freeze at
+    startup while it looks one up on speedrun.com.
     """
     segments = "".join(
-        f"<Segment><Name>{segment_name(kind, key)}</Name>"
+        f"<Segment><Name>{escape(segment_name(kind, key))}</Name>"
         f"{icon(TRAVEL_EMOJI if kind == 'go' else ROSTER[key]['emoji'])}"
         '<SplitTimes><SplitTime name="Personal Best" /></SplitTimes>'
         "<BestSegmentTime /><SegmentHistory /></Segment>\n"
         for key in order
         for kind in ("go", "kill")
     )
+    variables = (
+        f'<CustomVariables><Variable name="{RULES_VARIABLE}">{escape(rules.text())}</Variable></CustomVariables>'
+    )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n<Run version="1.7.0"><GameIcon />'
         "<GameName>Sekiro: Shadows Die Twice</GameName><CategoryName></CategoryName>"
         '<LayoutPath></LayoutPath><Metadata><Run id="" /><Platform usesEmulator="False"></Platform><Region></Region>'
-        "<Variables /><CustomVariables /></Metadata>"
+        f"<Variables />{variables}</Metadata>"
         "<Offset>00:00:00</Offset><AttemptCount>0</AttemptCount><AttemptHistory />\n"
         f"<Segments>\n{segments}</Segments>\n"
         f"<AutoSplitterSettings>{soulsplitter(order)}</AutoSplitterSettings></Run>\n"
     )
 
 
+def compare(base, width):
+    """Print the estimated time of every category, ending, levelling and skills choice under base's sword rule."""
+    print(f"{'Category':28} {'Levelling':10} {'Skills':7} {'Fights':>6} {'Total':>9}")
+    for bosses, ending, udb, skills in itertools.product(BOSS_SETS, ("normal", "shura"), (False, True), (True, False)):
+        rules = Rules(bosses, ending, udb, skills, base.sword)
+        result = Plan(rules).search(width=width)
+        total = f"{result[0] / 60:5.1f} min" if result else "no route"
+        fights = len(result[1]) if result else 0
+        print(
+            f"{rules.category():28} {'UDB' if udb else 'normal':10} {'yes' if skills else 'no':7} {fights:6} {total:>9}"
+        )
+    print(f"\nAll {SWORD[base.sword]}. Sword Only and Sword-Based only differ once times are recorded under both.")
+
+
 def main():
     """Print the best route and optionally write LiveSplit splits for it."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bosses", choices=BOSS_SETS, default="unique", help="which bosses (default: unique)")
+    parser.add_argument("--shura", action="store_true", help="take the Shura ending")
+    parser.add_argument("--udb", action="store_true", help="keep Attack Power at 1")
+    parser.add_argument("--no-skills", action="store_true", help="no skills, so no carps")
+    parser.add_argument("--sword-only", action="store_true", help="no Gachiin or Bloodsmoke either")
     parser.add_argument("--before", nargs=2, action="append", default=[], metavar=("A", "B"), help="force A before B")
     parser.add_argument("--width", type=int, default=200, help="search width (default: 200)")
     parser.add_argument("--flags", action="store_true", help="show the autosplitter flags of every boss")
     parser.add_argument("--lss", help="write LiveSplit splits for the route to this file")
     parser.add_argument("--rules", action="store_true", help="only print what every boss needs and blocks")
+    parser.add_argument("--compare", action="store_true", help="only print the time of every category and option")
     args = parser.parse_args()
+    rules = Rules(
+        args.bosses,
+        "shura" if args.shura else "normal",
+        args.udb,
+        not args.no_skills,
+        "only" if args.sword_only else "based",
+    )
+    plan = Plan(rules)
     if args.rules:
-        print(rules())
+        print(rules_table(plan))
+        return
+    if args.compare:
+        compare(rules, args.width)
         return
     for key in (k for pair in args.before for k in pair):
         if key not in ROSTER:
             parser.error(f"unknown boss {key}. Choose from: {', '.join(ROSTER)}")
-    result = search(args.before, args.width)
+    result = plan.search(args.before, args.width)
     if result is None:
         raise SystemExit("No legal route with these constraints.")
     total, order = result
+    print(f"{rules.category()}: {rules.restrictions()}\n")
     print("time     AP    go  fight  boss   (* = real time, the rest are guesses)")
     last = "start"
     for key, done in steps(order):
-        go, real_go = travel(last, key)
-        fight = f"{cost(key, done):4.0f}{'*' if key in paces() else ' '}" if ROSTER[key]["npcs"] else "  -- "
-        line = f"{time_of_day(key, done):8} {attack_power(done):<3} {go:4.0f}{'*' if real_go else ' '} {fight}  "
+        go, real_go = plan.travel(last, key)
+        fight = f"{plan.cost(key, done):4.0f}{'*' if key in plan.paces else ' '}" if ROSTER[key]["npcs"] else "  -- "
+        line = f"{time_of_day(key, done):8} {plan.attack_power(done):<3} {go:4.0f}{'*' if real_go else ' '} {fight}  "
         line += ROSTER[key]["name"]
         if args.flags:
             line += f"  [start {ROSTER[key]['start_flag'] or 'manual'}, kill {ROSTER[key]['kill_flag']}]"
         print(line)
         last = key
-    print(f"\nTotal: {total / 60:.1f} min. Bosses with a real fight time: {len(paces())}.")
+    print(f"\nTotal: {total / 60:.1f} min. Bosses with a real fight time: {len(plan.paces)}.")
     if args.lss:
         try:
             with open(args.lss, "x", newline="\n", encoding="utf-8") as f:
-                f.write(livesplit(order))
+                f.write(livesplit(order, rules))
         except FileExistsError:
             raise SystemExit(f"{args.lss} already exists and may hold recorded times. Choose another name.") from None
 

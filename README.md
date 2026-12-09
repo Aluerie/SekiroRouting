@@ -1,6 +1,6 @@
 # 🧮 Routing calculator
 
-Searches for the fastest **All Unique Bosses** order in Sekiro: NG+0, charmless, Demon Bell, Sword-Based, no hit. It picks both the order and which version of each repeated boss to fight (which Headless, which Shichimen, and so on).
+Searches for the fastest order of a no-hit boss run in Sekiro, NG+0, charmless, with the Demon Bell. It picks both the order and which version of each repeated boss to fight (which Headless, which Shichimen, and so on).
 
 Only the Python standard library is needed. Nothing here is published on the website.
 
@@ -8,9 +8,19 @@ Only the Python standard library is needed. Nothing here is published on the web
 
 > Boss damage comes from the sword, deflects and Mikiri. Tools are only for stealth, setup and shutting down annoying moves.
 
-- Allowed: Mikiri, carps, Gachiin, Suppress Presence/Sound, ceramic shards, Bloodsmoke, snap seeds.
-- Confetti only against apparitions.
-- Not allowed: Ako, Yashariku, damage prosthetics, combat arts.
+Every run allows Confetti only against apparitions, and bans Ako, Yashariku, damage prosthetics and combat arts. The rest is a choice:
+
+| Option | Choices |
+|---|---|
+| `--bosses` | `memories` (All Memories), `unique` (All Unique Bosses, the default) or `all` (All Bosses) |
+| `--shura` | The Shura ending: the run ends with Emma and Isshin Ashina, and loses everything after the castle Owl |
+| `--udb` | Attack Power stays at 1, because no memory is spent |
+| `--no-skills` | No skills, so no Mikiri and no carps |
+| `--sword-only` | No Gachiin, Bloodsmoke, shards or snap seeds either. Without it the run is Sword-Based |
+
+Apparitions are the bosses the game gives an apparition barrier, which Confetti removes: the Headless on land (Ako, Gokan, Gachiin) take 10% damage without it, the Shichimen Warriors 33% and O'Rin 67%. The underwater Headless, Corrupted Monk and Demon of Hatred have no barrier.
+
+Splits written by `route.py` keep their rules in the LiveSplit custom variable `Rules`, for example `All Unique Bosses; Sword-Based, NKC + DB, No Hit`. `times.py` records every time with them, so a fight time keeps the carps it was played with, and each sword rule uses its own times when it has some.
 
 ## 🚀 Usage
 
@@ -18,6 +28,18 @@ Print the best route:
 
 ```sh
 uv run routing/route.py
+```
+
+Pick other rules:
+
+```sh
+uv run routing/route.py --bosses all --no-skills --sword-only
+```
+
+Compare the estimated time of every category, ending, levelling and skills choice (takes about a minute):
+
+```sh
+uv run routing/route.py --compare
 ```
 
 Force an order, to see what it costs:
@@ -45,7 +67,7 @@ uv run routing/route.py --lss "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
 uv run routing/times.py "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
 ```
 
-`route.py` never overwrites an existing splits file, because it may hold recorded times. `times.py` replaces `measured.csv` and `travel.csv`.
+`route.py` never overwrites an existing splits file, because it may hold recorded times. `times.py` takes any number of splits files, with any rules, and replaces `measured.csv` and `travel.csv` with what they hold together. A file without the `Rules` variable counts as All Unique Bosses, Sword-Based, with skills.
 
 ## ⏱️ Autosplits
 
@@ -82,30 +104,32 @@ Without `--run`, it connects to a LiveSplit that is already open. It stops when 
 | `hits.py` | Shows AutoHitCounter's hits in LiveSplit |
 | `icons.py` | Draws the emojis of `roster.csv` into `icons/`. Run it after changing one |
 | `data/roster.csv` | Bosses, groups, places, unlock rules and event flags. Written by hand |
-| `data/measured.csv` | Real fight times, used to calibrate the model |
-| `data/travel.csv` | Real travel times between bosses |
+| `data/measured.csv` | Real fight times with the rules they were played under, used to calibrate the model |
+| `data/travel.csv` | Real travel times between bosses, with the sword rule |
 
-In `roster.csv`, `emoji` and `label` are the icon and the name in LiveSplit. `npcs` lists the param rows of the fight. `x2` overrides the number of health bars and `@7120` overrides the scaling area. Bosses that share a `group` are alternatives: the route needs one of them. `after` lists the bosses that must be dead first, and `gone_after` the bosses that make this one disappear once all of them are dead.
+In `roster.csv`, `emoji` and `label` are the icon and the name in LiveSplit. `npcs` lists the param rows of the fight. `x2` overrides the number of health bars and `@7120` overrides the scaling area. Bosses that share a `group` are alternatives: All Unique Bosses needs one of them. `after` lists the bosses that must be dead first, and `gone_after` the bosses that make this one disappear once all of them are dead. `ending` marks a boss that only one ending has: the castle Owl is `normal`, Emma and Isshin Ashina are `shura`. A boss that needs one of the other ending's bosses first is left out too.
 
-Every memory boss is required, and so is everything its `after` leads back to: those are the road-blocks, and their `gone_after` never matters. Groups without a required boss leave a choice.
+Every memory boss of the ending is required, and so is everything its `after` leads back to: those are the road-blocks, and their `gone_after` never matters. On Shura, Emma and Isshin Ashina come last, because choosing Shura ends the game. All Unique Bosses adds a choice for every group without a required boss, and All Bosses requires every boss of the ending.
 
 ## 🧷 How a fight is calculated
 
 1. HP, posture and posture recovery are multiplied by the area's time-of-day scaling, and by 1.125 for charmless minibosses.
-2. Damage to HP and posture is multiplied by Attack Power.
-3. The fight repeats a 4-second rhythm: two deflects, one clean R1, one guarded R1, and 1.5 seconds in which the boss recovers posture.
+2. Damage to HP and posture is multiplied by Attack Power, which is 1 for UDB.
+3. The fight repeats a 4-second rhythm: two deflects, one clean R1, one guarded R1, and 1.5 seconds in which the boss recovers posture. With skills, the carps add 25% to the deflects and the clean R1. Against apparitions, Confetti adds magic damage.
 4. Recovery slows down at HP thresholds. For most bosses it is 60% below 80% HP, 30% below 60% and 10% below 40%.
 5. The bar ends when either HP or posture runs out.
 
-The rhythm is a guess. A boss with a time in `measured.csv` gets its own pace, so that the model reproduces that time and only has to predict how it changes with time of day and Attack Power.
+The rhythm is a guess. A boss with a time in `measured.csv` gets its own pace, so that the model reproduces that time and only has to predict how it changes with time of day, Attack Power and carps. UDB times are a long way from any measured Attack Power, so treat them as rough until a UDB run is recorded.
 
 ## 🏃 How travel is calculated
 
-A trip is 30 seconds within the same place, plus 13 for the teleport when the place changes. A measured trip in `travel.csv` replaces the guess. If only a trip to the same boss from another place is measured, that time is used, because both start with a teleport.
+A trip is 30 seconds within the same place, plus 13 for the teleport when the place changes. A measured trip in `travel.csv` replaces the guess, from the same sword rule if there is one. If only a trip to the same boss from another place is measured, that time is used, because both start with a teleport.
 
 ## ⚠️ Known gaps
 
-- Pickups, dialogues, idol unlocks, confetti supply, skill points and stealth deathblows are not modelled.
+- Pickups, dialogues, idol unlocks, confetti supply, skill points and stealth deathblows are not modelled, so Sword Only and Sword-Based give the same times until both have recorded runs.
+- No skills only removes the carps. Losing Mikiri slows fights down more than that.
+- Shura assumes every boss that needs only the four memories before the castle Owl (Masanaga, Vilehand, Ungo) is still there before you choose Shura. That has not been checked.
 - Monkeys, Armored Warrior and Divine Dragon are gimmick fights and count as zero seconds.
 - Unlock rules in `roster.csv` come from glitchless community routes and guesses, and need checking.
 - The search keeps only the best partial routes. A higher `--width` can still find a slightly faster one.

@@ -5,6 +5,7 @@ All numbers are for NG+0, charmless, with the Demon Bell.
 
 import csv
 import math
+import statistics
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,7 +16,8 @@ TIMES = ["morning", "noon", "evening", "night"]
 R1_HP, R1_POSTURE, R1_GUARDED_POSTURE, DEFLECT_POSTURE = 80, 30, 21, 15
 CARP = 1.25  # Ascending Carp for deflects, Descending Carp for the counterattack after one
 CONFETTI = 0.25  # bonus magic damage
-APPARITIONS = {"headless", "shichimen"}
+# Groups with an apparition barrier (SpEffect category 1002), which Confetti removes. The underwater Headless have none.
+APPARITIONS = {"headless", "shichimen", "orin"}
 
 # Guessed fight rhythm, repeated until the bar breaks. Measured times replace the guess with a per-boss pace.
 CYCLE = 4.0  # seconds
@@ -96,8 +98,12 @@ def fight(key, time, ap, pace=1.0, carps=True):
 
 
 @lru_cache
-def paces():
-    """Fit a pace for every measured boss, so that the model reproduces the measured time."""
+def paces(sword):
+    """Fit a pace for every measured boss, so that the model reproduces the measured time.
+
+    A time counts with the carps it was played with: a run with skills had them. Times played under the given
+    sword rule ("only" or "based") are used when a boss has any, otherwise those under the other rule.
+    """
     fitted = {}
     for row in read("measured.csv"):
         if not ROSTER[row["boss"]]["npcs"]:
@@ -105,14 +111,16 @@ def paces():
         low, high = 0.02, 10.0
         for _ in range(40):
             mid = (low + high) / 2
-            if fight(row["boss"], row["time_of_day"], int(row["ap"]), mid)[0] < float(row["seconds"]):
+            carps = row["skills"] == "1"
+            if fight(row["boss"], row["time_of_day"], int(row["ap"]), mid, carps)[0] < float(row["seconds"]):
                 low = mid
             else:
                 high = mid
-        fitted.setdefault(row["boss"], []).append(low)
-    return {boss: sorted(values)[len(values) // 2] for boss, values in fitted.items()}
+        fitted.setdefault(row["boss"], {}).setdefault(row["sword"] == sword, []).append(low)
+    # True sorts last: the boss's times under the same rule win when there are any
+    return {boss: statistics.median(groups[max(groups)]) for boss, groups in fitted.items()}
 
 
-def seconds(key, time, ap):
+def seconds(key, time, ap, carps, sword):
     """Return the estimated fight time, using the measured pace when there is one."""
-    return fight(key, time, ap, paces().get(key, 1.0))[0]
+    return fight(key, time, ap, paces(sword).get(key, 1.0), carps)[0]

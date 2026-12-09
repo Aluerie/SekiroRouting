@@ -1,8 +1,8 @@
-"""Collect fight and travel times from a LiveSplit file written by route.py, with a travel and a fight segment per boss.
+"""Collect fight and travel times from LiveSplit files written by route.py, with a travel and a fight segment per boss.
 
-Unfinished attempts count too. A skipped or misfired travel split is left out, and so is the fight after it,
-because its time then includes the travel.
-Fights go to data/measured.csv and travel times to data/travel.csv, replacing both.
+Each file's rules come from its "Rules" custom variable, and every time is recorded with them. Unfinished attempts
+count too. A skipped or misfired travel split is left out, and so is the fight after it, because its time then
+includes the travel. Fights go to data/measured.csv and travel times to data/travel.csv, replacing both.
 """
 
 import argparse
@@ -11,7 +11,7 @@ import statistics
 import xml.etree.ElementTree as ET
 
 from model import DATA, ROSTER
-from route import attack_power, segment_name, time_of_day
+from route import RULES_VARIABLE, Plan, Rules, segment_name, time_of_day
 
 MISFIRE = 2.0  # seconds: a shorter travel segment was split by a flag left over from the previous fight
 
@@ -22,13 +22,22 @@ def to_seconds(text):
     return int(hours) * 3600 + int(minutes) * 60 + float(secs)
 
 
+def read_rules(root):
+    """Return the Rules a splits file was made for."""
+    variable = root.find(f"Metadata/CustomVariables/Variable[@name='{RULES_VARIABLE}']")
+    return Rules.parse(variable.text if variable is not None else "")
+
+
 def collect(root, clock):
     """Return (fight rows, travel rows) with the median time of every segment that has samples."""
+    rules = read_rules(root)
+    plan = Plan(rules)
+    tags = ["1" if rules.skills else "0", rules.sword]
     names = {segment_name(kind, key): (kind, key) for key in ROSTER for kind in ("go", "kill")}
     fights, travel = [], []
     skipped, previous, done = set(), "start", frozenset()
     for segment in root.iter("Segment"):
-        name = segment.findtext("Name").strip()
+        name = segment.findtext("Name", "").strip()
         if name not in names:
             raise SystemExit(f"Unknown segment name: {name}")
         kind, key = names[name]
@@ -43,9 +52,9 @@ def collect(root, clock):
         if samples:
             median = f"{statistics.median(samples):.1f}"
             if kind == "kill":
-                fights.append([key, attack_power(done), time_of_day(key, done), median])
+                fights.append([key, plan.attack_power(done), time_of_day(key, done), median, *tags])
             else:
-                travel.append([previous, key, median, len(samples)])
+                travel.append([previous, key, median, len(samples), rules.sword])
         if kind == "kill":
             previous = key
             done |= {key}
@@ -55,13 +64,17 @@ def collect(root, clock):
 def main():
     """Read the splits and write median times."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lss")
+    parser.add_argument("lss", nargs="+")
     parser.add_argument("--clock", choices=["RealTime", "GameTime"], default="RealTime")
     args = parser.parse_args()
-    fights, travel = collect(ET.parse(args.lss).getroot(), args.clock)
+    fights, travel = [], []
+    for path in args.lss:
+        more_fights, more_travel = collect(ET.parse(path).getroot(), args.clock)
+        fights += more_fights
+        travel += more_travel
     for name, header, lines in (
-        ("measured.csv", ["boss", "ap", "time_of_day", "seconds"], fights),
-        ("travel.csv", ["from", "to", "seconds", "samples"], travel),
+        ("measured.csv", ["boss", "ap", "time_of_day", "seconds", "skills", "sword"], fights),
+        ("travel.csv", ["from", "to", "seconds", "samples", "sword"], travel),
     ):
         with open(DATA / name, "w", newline="", encoding="utf-8") as f:
             csv.writer(f, lineterminator="\n").writerows([header, *lines])

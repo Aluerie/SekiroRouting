@@ -5,11 +5,11 @@ count too. A skipped or misfired travel split is left out, and so is the fight a
 includes the travel. Fights go to data/measured.csv and travel times to data/travel.csv, replacing both.
 """
 
-import argparse
 import csv
 import statistics
 import xml.etree.ElementTree as ET
 
+import click
 from model import DATA, ROSTER
 from route import RULES_VARIABLE, Plan, Rules, segment_name, time_of_day
 
@@ -61,15 +61,14 @@ def collect(root, clock):
     return fights, travel
 
 
-def main():
+@click.command(help=__doc__)
+@click.argument("lss", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--clock", type=click.Choice(["RealTime", "GameTime"]), default="RealTime", show_default=True)
+def main(lss, clock):
     """Read the splits and write median times."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lss", nargs="+")
-    parser.add_argument("--clock", choices=["RealTime", "GameTime"], default="RealTime")
-    args = parser.parse_args()
     fights, travel = [], []
-    for path in args.lss:
-        more_fights, more_travel = collect(ET.parse(path).getroot(), args.clock)
+    for path in lss:
+        more_fights, more_travel = collect(ET.parse(path).getroot(), clock)
         fights += more_fights
         travel += more_travel
     for name, header, lines in (

@@ -5,7 +5,6 @@ Attack Power (normal levelling or UDB), skills and the sword rule. Counts fights
 skill points and stealth deathblows are not modelled yet.
 """
 
-import argparse
 import base64
 import itertools
 import statistics
@@ -14,6 +13,7 @@ from functools import cache, cached_property
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import click
 from model import AP, ROSTER, read, seconds
 from model import paces as measured_paces
 
@@ -365,41 +365,34 @@ def compare(base, width):
     print(f"\nAll {SWORD[base.sword]}. Sword Only and Sword-Based only differ once times are recorded under both.")
 
 
-def main():
+@click.command(help=__doc__)
+@click.option("--bosses", type=click.Choice(list(BOSS_SETS)), default="unique", show_default=True, help="Which bosses.")
+@click.option("--shura", is_flag=True, help="Take the Shura ending.")
+@click.option("--udb", is_flag=True, help="Keep Attack Power at 1.")
+@click.option("--no-skills", is_flag=True, help="No skills, so no carps.")
+@click.option("--sword-only", is_flag=True, help="No Gachiin or Bloodsmoke either.")
+@click.option("--before", nargs=2, multiple=True, metavar="A B", help="Force A before B. Repeat for more.")
+@click.option("--width", default=200, show_default=True, help="Search width.")
+@click.option("--flags", is_flag=True, help="Show the autosplitter flags of every boss.")
+@click.option("--lss", type=click.Path(dir_okay=False), help="Write LiveSplit splits for the route to this file.")
+@click.option("--rules", "rules_only", is_flag=True, help="Only print what every boss needs and blocks.")
+@click.option("--compare", "compare_only", is_flag=True, help="Only print the time of every category and option.")
+def main(bosses, shura, udb, no_skills, sword_only, before, width, flags, lss, rules_only, compare_only):
     """Print the best route and optionally write LiveSplit splits for it."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bosses", choices=BOSS_SETS, default="unique", help="which bosses (default: unique)")
-    parser.add_argument("--shura", action="store_true", help="take the Shura ending")
-    parser.add_argument("--udb", action="store_true", help="keep Attack Power at 1")
-    parser.add_argument("--no-skills", action="store_true", help="no skills, so no carps")
-    parser.add_argument("--sword-only", action="store_true", help="no Gachiin or Bloodsmoke either")
-    parser.add_argument("--before", nargs=2, action="append", default=[], metavar=("A", "B"), help="force A before B")
-    parser.add_argument("--width", type=int, default=200, help="search width (default: 200)")
-    parser.add_argument("--flags", action="store_true", help="show the autosplitter flags of every boss")
-    parser.add_argument("--lss", help="write LiveSplit splits for the route to this file")
-    parser.add_argument("--rules", action="store_true", help="only print what every boss needs and blocks")
-    parser.add_argument("--compare", action="store_true", help="only print the time of every category and option")
-    args = parser.parse_args()
-    rules = Rules(
-        args.bosses,
-        "shura" if args.shura else "normal",
-        args.udb,
-        not args.no_skills,
-        "only" if args.sword_only else "based",
-    )
+    rules = Rules(bosses, "shura" if shura else "normal", udb, not no_skills, "only" if sword_only else "based")
     plan = Plan(rules)
-    if args.rules:
+    if rules_only:
         print(rules_table(plan))
         return
-    if args.compare:
-        compare(rules, args.width)
+    if compare_only:
+        compare(rules, width)
         return
-    for key in (k for pair in args.before for k in pair):
+    for key in (k for pair in before for k in pair):
         if key not in ROSTER:
-            parser.error(f"unknown boss {key}. Choose from: {', '.join(ROSTER)}")
-    result = plan.search(args.before, args.width)
+            raise click.BadParameter(f"unknown boss {key}. Choose from: {', '.join(ROSTER)}", param_hint="--before")
+    result = plan.search(before, width)
     if result is None:
-        raise SystemExit("No legal route with these constraints.")
+        raise click.ClickException("No legal route with these constraints.")
     total, order = result
     print(f"{rules.category()}: {rules.restrictions()}\n")
     print("time     AP    go  fight  boss   (* = real time, the rest are guesses)")
@@ -409,17 +402,18 @@ def main():
         fight = f"{plan.cost(key, done):4.0f}{'*' if key in plan.paces else ' '}" if ROSTER[key]["npcs"] else "  -- "
         line = f"{time_of_day(key, done):8} {plan.attack_power(done):<3} {go:4.0f}{'*' if real_go else ' '} {fight}  "
         line += ROSTER[key]["name"]
-        if args.flags:
+        if flags:
             line += f"  [start {ROSTER[key]['start_flag'] or 'manual'}, kill {ROSTER[key]['kill_flag']}]"
         print(line)
         last = key
     print(f"\nTotal: {total / 60:.1f} min. Bosses with a real fight time: {len(plan.paces)}.")
-    if args.lss:
+    if lss:
         try:
-            with open(args.lss, "x", newline="\n", encoding="utf-8") as f:
+            with open(lss, "x", newline="\n", encoding="utf-8") as f:
                 f.write(livesplit(order, rules))
         except FileExistsError:
-            raise SystemExit(f"{args.lss} already exists and may hold recorded times. Choose another name.") from None
+            message = f"{lss} already exists and may hold recorded times. Choose another name."
+            raise click.ClickException(message) from None
 
 
 if __name__ == "__main__":

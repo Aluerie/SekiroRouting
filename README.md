@@ -2,7 +2,7 @@
 
 Searches for the fastest order of a no-hit boss run in Sekiro, NG+0, charmless, with the Demon Bell. It picks both the order and which version of each repeated boss to fight (which Headless, which Shichimen, and so on).
 
-Only the Python standard library is needed. Nothing here is published on the website.
+Besides the standard library, the scripts only need click for their command lines. Nothing here is published on the website.
 
 ## 📜 Rules of the run
 

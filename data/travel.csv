@@ -1,7 +1,6 @@
 from,to,seconds,samples,sword
 start,genichiro_tutorial,185.0,1,based
 genichiro_tutorial,ogre_1,106.5,1,based
-ogre_1,gyoubu,511.6,1,based
 gyoubu,bull_1,166.6,1,based
 bull_1,genichiro,82.4,1,based
 genichiro,armored,287.5,1,based

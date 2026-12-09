@@ -7,7 +7,6 @@ skill points and stealth deathblows are not modelled yet.
 
 import base64
 import itertools
-import statistics
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
@@ -18,8 +17,8 @@ from model import AP, ROSTER, read, seconds
 from model import paces as measured_paces
 
 # Guessed travel times, used until travel.csv has a measured one.
-WALK = 30  # to a boss in the same place
-TELEPORT = 13  # idol animations and the loading screen when changing places
+WALK = 30  # along a line of lines.csv without a time, or from an idol to a boss without one in roster.csv
+TELEPORT = 15  # the idol, the menu and the loading screen
 
 ICONS = Path(__file__).parent / "icons"
 TRAVEL_EMOJI = "🏃"
@@ -45,6 +44,9 @@ MEMORIES = frozenset(k for k, r in ROSTER.items() if r["memory"] == "1")
 AFTER = {k: split(r["after"]) for k, r in ROSTER.items()}
 GONE = {k: split(r["gone_after"]) for k, r in ROSTER.items()}
 GROUP = {k: r["group"] for k, r in ROSTER.items()}
+LINES = {(r["from"], r["to"]): float(r["seconds"] or WALK) for r in read("lines.csv")}
+ENTRY = {r["place"]: float(r["entry"]) for r in read("places.csv")}
+BEFORE = {k: frozenset(a for a, b in LINES if b == k) for k in ROSTER}  # bosses whose line leads to this one
 
 
 @dataclass(frozen=True)
@@ -151,9 +153,10 @@ class Plan:
         """Return {boss: pace} for the bosses with a measured time."""
         return measured_paces(self.rules.sword)
 
-    def travel(self, origin, key):
+    def travel(self, origin, key, done):
         """Return (seconds, True if measured) for the trip from the previous boss."""
-        return travel(origin, key, self.rules.sword)
+        first_visit = ROSTER[key]["place"] not in {ROSTER[k]["place"] for k in done}
+        return travel(origin, key, self.rules.sword, first_visit, BEFORE[key] & done)
 
     def options(self, done, forced=()):
         """Return the bosses that can and need to be fought next."""
@@ -195,7 +198,7 @@ class Plan:
                     now = done | {key}
                     if self.dead(now):
                         continue
-                    time = spent + self.travel(last, key)[0] + self.cost(key, done)
+                    time = spent + self.travel(last, key, done)[0] + self.cost(key, done)
                     if (now, key) not in found or time < found[now, key][0]:
                         found[now, key] = (time, (*order, key), now)
             buckets = {}
@@ -225,28 +228,24 @@ def measured_travel():
 
 
 @cache
-def travel(origin, key, sword):
+def travel(origin, key, sword, first_visit, reached=frozenset()):
     """Return (seconds, True if measured) for the trip from the previous boss.
 
-    Trips measured under the same sword rule come first. A trip from another place starts with a teleport, so any
-    measured trip from elsewhere is a good estimate.
+    A measured trip comes first, from the same sword rule if there is one. Otherwise a trip along a line is a walk,
+    and any other trip is a teleport. A boss with an idol time in the roster is reached from its own idol. Without
+    one, the teleport goes to a dead boss whose line leads to it (reached) and walks on, because the idols further
+    along are not lit yet. The first trip into a place also runs through it, for its entry time.
     """
     trips = measured_travel()
-    place = ROSTER[key]["place"]
     for rule in (sword, *(r for r in SWORD if r != sword)):
         if (origin, key, rule) in trips:
             return trips[origin, key, rule], True
-        if origin != "start" and ROSTER[origin]["place"] == place:
-            continue
-        similar = [
-            t
-            for (a, b, r), t in trips.items()
-            if b == key and r == rule and a != "start" and ROSTER[a]["place"] != place
-        ]
-        if similar:
-            return statistics.median(similar), True
-    same_place = origin != "start" and ROSTER[origin]["place"] == place
-    return (WALK if same_place else WALK + TELEPORT), False
+    if (origin, key) in LINES:
+        return LINES[origin, key], False
+    row = ROSTER[key]
+    if not row["idol"] and reached:
+        return min(TELEPORT + float(ROSTER[a]["idol"] or WALK) + LINES[a, key] for a in reached), False
+    return TELEPORT + float(row["idol"] or WALK) + (ENTRY[row["place"]] if first_visit else 0), False
 
 
 def steps(order):
@@ -270,18 +269,16 @@ def soulsplitter(order):
     """Return SoulSplitter v2 settings that split at the start and the end of every fight.
 
     Bosses without a known flag get a manual start split, and so do bosses whose shared miniboss start flag
-    the previous boss in the same place has already set: the game only clears it on a teleport.
+    a boss since the last teleport has already set: the game only clears it on a teleport.
     """
     splits = ""
-    for previous, key in zip((None, *order[:-1]), order, strict=True):
+    since_teleport = set()
+    for previous, key in zip(("start", *order[:-1]), order, strict=True):
+        if (previous, key) not in LINES:
+            since_teleport = set()
         for kind in ("start", "kill"):
             flag = ROSTER[key][f"{kind}_flag"]
-            if (
-                kind == "start"
-                and previous
-                and flag == ROSTER[previous]["start_flag"]
-                and ROSTER[key]["place"] == ROSTER[previous]["place"]
-            ):
+            if kind == "start" and flag in since_teleport:
                 flag = ""
             if flag:
                 trigger = (
@@ -294,6 +291,7 @@ def soulsplitter(order):
                     "<SplitType>Manual</SplitType>"
                 )
             splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>{kind}: {key}</Description></Split>\n"
+        since_teleport.add(ROSTER[key]["start_flag"])
     return (
         "<SoulSplitterSettings><Version>2.0.48</Version><Language>English</Language><DropModType>None</DropModType>"
         "<StartAutomatically>true</StartAutomatically><OverwriteIgtOnStart>false</OverwriteIgtOnStart>"
@@ -398,7 +396,7 @@ def main(bosses, shura, udb, no_skills, sword_only, before, width, flags, lss, r
     print("time     AP    go  fight  boss   (* = real time, the rest are guesses)")
     last = "start"
     for key, done in steps(order):
-        go, real_go = plan.travel(last, key)
+        go, real_go = plan.travel(last, key, done)
         fight = f"{plan.cost(key, done):4.0f}{'*' if key in plan.paces else ' '}" if ROSTER[key]["npcs"] else "  -- "
         line = f"{time_of_day(key, done):8} {plan.attack_power(done):<3} {go:4.0f}{'*' if real_go else ' '} {fight}  "
         line += ROSTER[key]["name"]

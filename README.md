@@ -69,13 +69,15 @@ uv run routing/times.py "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
 
 `route.py` never overwrites an existing splits file, because it may hold recorded times. `times.py` takes any number of splits files, with any rules, and replaces `measured.csv` and `travel.csv` with what they hold together. A file without the `Rules` variable counts as All Unique Bosses, Sword-Based, with skills.
 
+To keep a segment that doesn't show the real pace out of the times, such as a trip with a break in it, add the file name, the attempt id and the segment name to `data/excluded.csv`.
+
 ## ⏱️ Autosplits
 
 The splits file has a group of subsplits for every boss, with a travel segment (`-To Gyoubu`) and a fight segment (`{Gyoubu} Fight`). The *Subsplits* component shows one row per boss and opens the current group. Every segment has an emoji as the icon, and the file contains settings for SoulSplitter v2. Don't rename the segments, because `times.py` finds the bosses by name. After opening it in LiveSplit, choose *Edit Splits* and press *Activate* so that LiveSplit downloads SoulSplitter. The timer starts on a new save.
 
 - Memory bosses have their own start flag.
 - Minibosses share three flags, which the game sets when a miniboss health bar appears: `9201` for humans, `9203` for beasts and ogres, `9204` for apparitions. Any miniboss with the same flag ends the travel segment, so one that notices you on the way splits too early. Undo the split and split by hand when the real fight starts, because SoulSplitter disables an undone split for the rest of the run.
-- A shared flag stays set after the kill until you teleport. When the next boss in the same place has the same flag, its travel segment would end at once, so `route.py` gives it a manual start split (Enshin → Juzou, Longswordsman → Seven Spears in the first route). `times.py` leaves out a travel segment shorter than 2 seconds and the fight after it.
+- A shared flag stays set after the kill until you teleport. When a boss walked to along a line has a flag that a boss since the last teleport already set, its travel segment would end at once, so `route.py` gives it a manual start split (Enshin → Juzou, Longswordsman → Seven Spears in the first route). `times.py` leaves out a travel segment shorter than 2 seconds and the fight after it.
 - The kill flag of a miniboss is set 2 to 3 seconds after the deathblow.
 - Headless Yashariku has no known start flag and needs a manual split.
 
@@ -103,11 +105,14 @@ Without `--run`, it connects to a LiveSplit that is already open. It stops when 
 | `times.py` | Reads fight and travel times from LiveSplit splits |
 | `hits.py` | Shows AutoHitCounter's hits in LiveSplit |
 | `icons.py` | Draws the emojis of `roster.csv` into `icons/`. Run it after changing one |
-| `data/roster.csv` | Bosses, groups, places, unlock rules and event flags. Written by hand |
+| `data/roster.csv` | Bosses, groups, places, idol runs, unlock rules and event flags. Written by hand |
+| `data/lines.csv` | Trips walked from one boss to the next without a teleport. Written by hand |
+| `data/places.csv` | How long the first run through each place takes. Written by hand |
+| `data/excluded.csv` | Recorded segments that `times.py` leaves out. Written by hand |
 | `data/measured.csv` | Real fight times with the rules they were played under, used to calibrate the model |
 | `data/travel.csv` | Real travel times between bosses, with the sword rule |
 
-In `roster.csv`, `emoji` and `label` are the icon and the name in LiveSplit. `npcs` lists the param rows of the fight. `x2` overrides the number of health bars and `@7120` overrides the scaling area. Bosses that share a `group` are alternatives: All Unique Bosses needs one of them. `after` lists the bosses that must be dead first, and `gone_after` the bosses that make this one disappear once all of them are dead. `ending` marks a boss that only one ending has: the castle Owl is `normal`, Emma and Isshin Ashina are `shura`. A boss that needs one of the other ending's bosses first is left out too.
+In `roster.csv`, `emoji` and `label` are the icon and the name in LiveSplit. `place` is a part of the world in one state: the castle is `castle` by day, `castle_owl` during the Owl invasion and `ministry` during the Interior Ministry's, and the burning Outskirts are `burning`. `idol` is the run in seconds from the boss's own idol, left empty when no idol near it is lit before you get there. `npcs` lists the param rows of the fight. `x2` overrides the number of health bars and `@7120` overrides the scaling area. Bosses that share a `group` are alternatives: All Unique Bosses needs one of them. `after` lists the bosses that must be dead first, and `gone_after` the bosses that make this one disappear once all of them are dead. `ending` marks a boss that only one ending has: the castle Owl is `normal`, Emma and Isshin Ashina are `shura`. A boss that needs one of the other ending's bosses first is left out too.
 
 Every memory boss of the ending is required, and so is everything its `after` leads back to: those are the road-blocks, and their `gone_after` never matters. On Shura, Emma and Isshin Ashina come last, because choosing Shura ends the game. All Unique Bosses adds a choice for every group without a required boss, and All Bosses requires every boss of the ending.
 
@@ -123,11 +128,18 @@ The rhythm is a guess. A boss with a time in `measured.csv` gets its own pace, s
 
 ## 🏃 How travel is calculated
 
-A trip is 30 seconds within the same place, plus 13 for the teleport when the place changes. A measured trip in `travel.csv` replaces the guess, from the same sword rule if there is one. If only a trip to the same boss from another place is measured, that time is used, because both start with a teleport.
+A measured trip in `travel.csv` comes first, from the same sword rule if there is one. Otherwise:
+
+1. A trip along a line in `lines.csv` is a walk: its seconds there, or 30.
+2. Any other trip is a teleport: 15 seconds for the idol, the menu and the loading screen, plus the run from the boss's idol (`idol` in the roster, or 30).
+3. A boss without its own idol time is reached by teleporting to a dead boss whose line leads to it and walking on, so leaving a line and coming back costs a teleport and the run again.
+4. The first trip into a place adds its `entry` time from `places.csv`, for running through it before its idols are lit.
+
+The entry times, and most idol times, come from one run's trips minus a guessed teleport and run, so they are rough.
 
 ## ⚠️ Known gaps
 
-- Pickups, dialogues, idol unlocks, confetti supply, skill points and stealth deathblows are not modelled, so Sword Only and Sword-Based give the same times until both have recorded runs.
+- Pickups, dialogues, Confetti and Gachiin's Sugar supply, skill points and stealth deathblows are not modelled, so Sword Only and Sword-Based give the same times until both have recorded runs.
 - No skills only removes the carps. Losing Mikiri slows fights down more than that.
 - Shura assumes every boss that needs only the four memories before the castle Owl (Masanaga, Vilehand, Ungo) is still there before you choose Shura. That has not been checked.
 - Monkeys, Armored Warrior and Divine Dragon are gimmick fights and count as zero seconds.

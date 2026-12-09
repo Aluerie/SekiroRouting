@@ -164,12 +164,20 @@ def rules():
 def soulsplitter(order):
     """Return SoulSplitter v2 settings that split at the start and the end of every fight.
 
-    Bosses without a known flag get a manual split.
+    Bosses without a known flag get a manual start split, and so do bosses whose shared miniboss start flag
+    the previous boss in the same place has already set: the game only clears it on a teleport.
     """
     splits = ""
-    for key in order:
+    for previous, key in zip((None, *order[:-1]), order, strict=True):
         for kind in ("start", "kill"):
             flag = ROSTER[key][f"{kind}_flag"]
+            if (
+                kind == "start"
+                and previous
+                and flag == ROSTER[previous]["start_flag"]
+                and ROSTER[key]["place"] == ROSTER[previous]["place"]
+            ):
+                flag = ""
             if flag:
                 trigger = (
                     "<TimingType>Immediate</TimingType><SplitType>Flag</SplitType>"

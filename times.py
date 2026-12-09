@@ -1,6 +1,8 @@
 """Collect fight and travel times from a LiveSplit file written by route.py, with a travel and a fight segment per boss.
 
-Unfinished attempts count too. Fights go to data/measured.csv and travel times to data/travel.csv, replacing both.
+Unfinished attempts count too. A skipped or misfired travel split is left out, and so is the fight after it,
+because its time then includes the travel.
+Fights go to data/measured.csv and travel times to data/travel.csv, replacing both.
 """
 
 import argparse
@@ -10,6 +12,8 @@ import xml.etree.ElementTree as ET
 
 from model import DATA, ROSTER
 from route import attack_power, segment_name, time_of_day
+
+MISFIRE = 2.0  # seconds: a shorter travel segment was split by a flag left over from the previous fight
 
 
 def to_seconds(text):
@@ -31,7 +35,7 @@ def collect(root, clock):
         samples, now_skipped = [], set()
         for time in segment.iterfind("SegmentHistory/Time"):
             value = time.findtext(clock)
-            if value is None:
+            if value is None or (kind == "go" and to_seconds(value) < MISFIRE):
                 now_skipped.add(time.get("id"))
             elif time.get("id") not in skipped:  # after a skipped split the time covers two segments
                 samples.append(to_seconds(value))

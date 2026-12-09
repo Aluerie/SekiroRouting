@@ -53,6 +53,7 @@ The splits file has a group of subsplits for every boss, with a travel segment (
 
 - Memory bosses have their own start flag.
 - Minibosses share three flags, which the game sets when a miniboss health bar appears: `9201` for humans, `9203` for beasts and ogres, `9204` for apparitions. Any miniboss with the same flag ends the travel segment, so one that notices you on the way splits too early. Undo the split and split by hand when the real fight starts, because SoulSplitter disables an undone split for the rest of the run.
+- A shared flag stays set after the kill until you teleport. When the next boss in the same place has the same flag, its travel segment would end at once, so `route.py` gives it a manual start split (Enshin → Juzou, Longswordsman → Seven Spears in the first route). `times.py` leaves out a travel segment shorter than 2 seconds and the fight after it.
 - The kill flag of a miniboss is set 2 to 3 seconds after the deathblow.
 - Headless Yashariku has no known start flag and needs a manual split.
 

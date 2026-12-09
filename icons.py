@@ -34,7 +34,9 @@ def main():
     emojis = sorted({r["emoji"] for r in ROSTER.values()} | {TRAVEL_EMOJI})
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         page = Path(folder) / "page.html"
-        page.write_text(PAGE.replace("EMOJIS", json.dumps(emojis)).replace("SIZE", str(SIZE)), encoding="utf-8")
+        page.write_text(
+            PAGE.replace("EMOJIS", json.dumps(emojis)).replace("SIZE", str(SIZE)), encoding="utf-8", newline="\n"
+        )
         options = ["--headless", "--disable-gpu", f"--user-data-dir={folder}/profile", "--dump-dom"]
         command = [EDGE, *options, page.as_uri()]
         dom = subprocess.run(command, capture_output=True, check=True, timeout=60).stdout.decode("utf-8")

@@ -67,6 +67,14 @@ uv run routing/route.py --lss "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
 uv run routing/times.py "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
 ```
 
+Write splits for a route of your own instead of the searched one:
+
+```sh
+uv run routing/route.py --bosses all --route "my route.txt" --lss "C:/_GAMES/Sekiro Helpers/Sekiro AB.lss"
+```
+
+The route file lists one boss per line, by its key, name or LiveSplit label (`--rules` lists them all). Blank lines and anything after a `#` are ignored. Nothing checks the order. The rule options only set the `Rules` variable of the splits, so `times.py` files the times under the right category.
+
 `route.py` never overwrites an existing splits file, because it may hold recorded times. `times.py` takes any number of splits files, with any rules, and replaces `measured.csv` and `travel.csv` with what they hold together. A file without the `Rules` variable counts as All Unique Bosses, Sword-Based, with skills.
 
 To keep a segment that doesn't show the real pace out of the times, such as a trip with a break in it, add the file name, the attempt id and the segment name to `data/excluded.csv`.

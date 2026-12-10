@@ -250,6 +250,35 @@ def travel(origin, key, sword, first_visit, reached=frozenset()):
     return TELEPORT + float(row["idol"] or WALK) + entry, False
 
 
+def read_route(path):
+    """Return the boss keys of a route file: one boss per line, by key, name or LiveSplit label.
+
+    Blank lines and anything after a # are ignored.
+    """
+    names = {}
+    for key, row in ROSTER.items():
+        for name in (key, row["name"], row["label"]):
+            names[name.casefold()] = key
+    order = []
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        text = line.split("#", 1)[0].strip()
+        if not text:
+            continue
+        if text.casefold() not in names:
+            raise click.ClickException(f"{path}:{number}: unknown boss {text!r}. See --rules for the keys.")
+        order.append(names[text.casefold()])
+    return tuple(order)
+
+
+def total_time(plan, order):
+    """Return the estimated seconds of a route, travel and fights."""
+    last, total = "start", 0.0
+    for key, done in steps(order):
+        total += plan.travel(last, key, done)[0] + plan.cost(key, done)
+        last = key
+    return total
+
+
 def steps(order):
     """Return [(boss, bosses already dead)] for a route."""
     return [(key, frozenset(order[:i])) for i, key in enumerate(order)]
@@ -371,13 +400,19 @@ def compare(base, width):
 @click.option("--udb", is_flag=True, help="Keep Attack Power at 1.")
 @click.option("--no-skills", is_flag=True, help="No skills, so no carps.")
 @click.option("--sword-only", is_flag=True, help="No Gachiin or Bloodsmoke either.")
+@click.option(
+    "--route",
+    "route_file",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Take the order from this file, one boss per line, instead of searching.",
+)
 @click.option("--before", nargs=2, multiple=True, metavar="A B", help="Force A before B. Repeat for more.")
 @click.option("--width", default=200, show_default=True, help="Search width.")
 @click.option("--flags", is_flag=True, help="Show the autosplitter flags of every boss.")
 @click.option("--lss", type=click.Path(dir_okay=False), help="Write LiveSplit splits for the route to this file.")
 @click.option("--rules", "rules_only", is_flag=True, help="Only print what every boss needs and blocks.")
 @click.option("--compare", "compare_only", is_flag=True, help="Only print the time of every category and option.")
-def main(bosses, shura, udb, no_skills, sword_only, before, width, flags, lss, rules_only, compare_only):
+def main(bosses, shura, udb, no_skills, sword_only, route_file, before, width, flags, lss, rules_only, compare_only):
     """Print the best route and optionally write LiveSplit splits for it."""
     rules = Rules(bosses, "shura" if shura else "normal", udb, not no_skills, "only" if sword_only else "based")
     plan = Plan(rules)
@@ -387,13 +422,18 @@ def main(bosses, shura, udb, no_skills, sword_only, before, width, flags, lss, r
     if compare_only:
         compare(rules, width)
         return
-    for key in (k for pair in before for k in pair):
-        if key not in ROSTER:
-            raise click.BadParameter(f"unknown boss {key}. Choose from: {', '.join(ROSTER)}", param_hint="--before")
-    result = plan.search(before, width)
-    if result is None:
-        raise click.ClickException("No legal route with these constraints.")
-    total, order = result
+    if route_file:
+        order = read_route(route_file)
+        total = total_time(plan, order)
+    else:
+        for key in (k for pair in before for k in pair):
+            if key not in ROSTER:
+                message = f"unknown boss {key}. Choose from: {', '.join(ROSTER)}"
+                raise click.BadParameter(message, param_hint="--before")
+        result = plan.search(before, width)
+        if result is None:
+            raise click.ClickException("No legal route with these constraints.")
+        total, order = result
     print(f"{rules.category()}: {rules.restrictions()}\n")
     print("time     AP    go  fight  boss   (* = real time, the rest are guesses)")
     last = "start"

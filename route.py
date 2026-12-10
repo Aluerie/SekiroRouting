@@ -44,7 +44,6 @@ MEMORIES = frozenset(k for k, r in ROSTER.items() if r["memory"] == "1")
 AFTER = {k: split(r["after"]) for k, r in ROSTER.items()}
 GONE = {k: split(r["gone_after"]) for k, r in ROSTER.items()}
 GROUP = {k: r["group"] for k, r in ROSTER.items()}
-NORMAL_FINALE = frozenset({"isshin"})  # beating Sword Saint Isshin ends the game
 LINES = {(r["from"], r["to"]): float(r["seconds"] or WALK) for r in read("lines.csv")}
 ENTRY = {r["place"]: float(r["entry"]) for r in read("places.csv")}
 BEFORE = {k: frozenset(a for a, b in LINES if b == k) for k in ROSTER}  # bosses whose line leads to this one
@@ -99,9 +98,8 @@ class Plan:
     def __init__(self, rules):
         self.rules = rules
         self.allowed = self._allowed()
-        # The game ends with Sword Saint Isshin, or with the Shura bosses, so they come last.
-        shura = frozenset(k for k in self.allowed if ROSTER[k]["ending"] == "shura")
-        self.finale = shura if rules.ending == "shura" else NORMAL_FINALE & self.allowed
+        # Choosing Shura ends the game, so its bosses come last.
+        self.finale = frozenset(k for k in self.allowed if ROSTER[k]["ending"] == "shura")
         self.required = self._required()
         # Groups without a required member leave a choice.
         groups = {GROUP[k] for k in self.allowed} - {GROUP[k] for k in self.required}

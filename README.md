@@ -130,10 +130,10 @@ The rhythm is a guess. A boss with a time in `measured.csv` gets its own pace, s
 
 A measured trip in `travel.csv` comes first, from the same sword rule if there is one. Otherwise:
 
-1. A trip along a line in `lines.csv` is a walk: its seconds there, or 30.
+1. A trip along a line in `lines.csv` is a walk: its seconds there, or 30. From Blazing Bull, the lines lead on foot into every place the Ashina Castle idol opens.
 2. Any other trip is a teleport: 15 seconds for the idol, the menu and the loading screen, plus the run from the boss's idol (`idol` in the roster, or 30).
 3. A boss without its own idol time is reached by teleporting to a dead boss whose line leads to it and walking on, so leaving a line and coming back costs a teleport and the run again.
-4. The first trip into a place adds its `entry` time from `places.csv`, for running through it before its idols are lit.
+4. The first trip into a place, walked or teleported, adds its `entry` time from `places.csv`, for running through it before its idols are lit.
 
 The entry times, and most idol times, come from one run's trips minus a guessed teleport and run, so they are rough.
 

@@ -234,18 +234,20 @@ def travel(origin, key, sword, first_visit, reached=frozenset()):
     A measured trip comes first, from the same sword rule if there is one. Otherwise a trip along a line is a walk,
     and any other trip is a teleport. A boss with an idol time in the roster is reached from its own idol. Without
     one, the teleport goes to a dead boss whose line leads to it (reached) and walks on, because the idols further
-    along are not lit yet. The first trip into a place also runs through it, for its entry time.
+    along are not lit yet. The first trip into a place, walked or teleported, also runs through it, for its entry
+    time.
     """
     trips = measured_travel()
     for rule in (sword, *(r for r in SWORD if r != sword)):
         if (origin, key, rule) in trips:
             return trips[origin, key, rule], True
+    entry = ENTRY[ROSTER[key]["place"]] if first_visit else 0
     if (origin, key) in LINES:
-        return LINES[origin, key], False
+        return LINES[origin, key] + entry, False
     row = ROSTER[key]
     if not row["idol"] and reached:
         return min(TELEPORT + float(ROSTER[a]["idol"] or WALK) + LINES[a, key] for a in reached), False
-    return TELEPORT + float(row["idol"] or WALK) + (ENTRY[row["place"]] if first_visit else 0), False
+    return TELEPORT + float(row["idol"] or WALK) + entry, False
 
 
 def steps(order):

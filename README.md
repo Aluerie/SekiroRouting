@@ -83,15 +83,17 @@ To keep a segment that doesn't show the real pace out of the times, such as a tr
 
 The splits file has a group of subsplits for every boss, with a travel segment (`-To Gyoubu`) and a fight segment (`{Gyoubu} Fight`). The *Subsplits* component shows one row per boss and opens the current group. Every segment has an emoji as the icon, and the file contains settings for SoulSplitter v2. Don't rename the segments, because `times.py` finds the bosses by name. After opening it in LiveSplit, choose *Edit Splits* and press *Activate* so that LiveSplit downloads SoulSplitter. The timer starts on a new save.
 
-- Memory bosses have their own start flag.
-- Minibosses share three flags, which the game sets when a miniboss health bar appears: `9201` for humans, `9203` for beasts and ogres, `9204` for apparitions. Any miniboss with the same flag ends the travel segment, so one that notices you on the way splits too early. Undo the split and split by hand when the real fight starts, because SoulSplitter disables an undone split for the rest of the run.
-- A shared flag stays set after the kill until you teleport. When a boss walked to along a line has a flag that a boss since the last teleport already set, its travel segment would end at once, so `route.py` gives it a manual start split (Enshin → Juzou, Longswordsman → Seven Spears in the first route). `times.py` leaves out a travel segment shorter than 2 seconds and the fight after it.
+SoulSplitter v2 only watches the current split: a split that never fires holds back every split after it, and a manual split waits until you split by hand. So `route.py` writes no manual splits where it can avoid them.
+
+- Memory bosses have their own start flag, set when the fight starts. Their kill flag is the one the game sets at the final deathblow, a few seconds before the memory flag (`93xx`).
+- Minibosses share four flags, which the game sets while a miniboss health bar is up: `9201` for humans, `9202` for the Seven Spears, `9203` for beasts and ogres, `9204` for apparitions. `9204` turns off at the kill, the others only when the fight music ends. Any miniboss with the same flag ends the travel segment, so one that notices you on the way splits too early. Undo the split and split by hand when the real fight starts, because SoulSplitter disables an undone split for the rest of the run.
+- A start split becomes a *Position* split, a box of 8 metres on every side around where the boss stands, when the roster's `start_flag` is `box` (bosses that you see once before the fight: Yamauchi, Tenzen, Juzou 1, and Shizu, who has no health bar flag), when the boss has no start flag, or when a boss since the last teleport already set its shared flag along a line (Masanaga 2 → Juzou 2). The positions come from the map files, through `entity` in the roster and `extract.py`. A boss without an `entity` gets a manual split instead. `times.py` leaves out a travel segment shorter than 2 seconds and the fight after it.
 - The kill flag of a miniboss is set 2 to 3 seconds after the deathblow.
-- Headless Yashariku has no known start flag and needs a manual split.
+- Refights in the Reflection of Strength (Inner Genichiro, Inner Isshin, Inner Father, and Emma and Isshin Ashina without Shura) have `ending` `reflection`, so the search never picks them, but a `--route` can. The start flags of a boss fight are reset on every map load, so the same ones work inside the Reflection.
 
 Leave the category name in LiveSplit empty. With one, LiveSplit 1.8.37 looks it up on speedrun.com and freezes in about half of its starts, with a dark window and no text.
 
-The start flags come from the game's event scripts. Except for Giraffe's, none of them has been tested in game.
+The flags come from the game's event scripts. The Seven Spears' `9202`, Yashariku's `9204`, the deathblow kill flags, the Reflection flags and the position boxes have not been tested in game yet.
 
 ## 😵 Hits
 
@@ -107,7 +109,7 @@ Without `--run`, it connects to a LiveSplit that is already open. It stops when 
 
 | File | What |
 |---|---|
-| `extract.py` | Reads the game's params into `bosses.csv`, `scaling.csv` and `attack_power.csv`, through `gamedata/` |
+| `extract.py` | Reads the game's params and maps into `bosses.csv`, `scaling.csv`, `attack_power.csv` and `positions.csv`, through `gamedata/` |
 | `model.py` | Fight time from HP, posture, posture recovery, time of day and Attack Power |
 | `route.py` | Searches the legal orders and prints the fastest one it finds |
 | `times.py` | Reads fight and travel times from LiveSplit splits |
@@ -116,11 +118,12 @@ Without `--run`, it connects to a LiveSplit that is already open. It stops when 
 | `data/roster.csv` | Bosses, groups, places, idol runs, unlock rules and event flags. Written by hand |
 | `data/lines.csv` | Trips walked from one boss to the next without a teleport. Written by hand |
 | `data/places.csv` | How long the first run through each place takes. Written by hand |
+| `data/positions.csv` | Where each boss with an `entity` stands, for position splits. Written by `extract.py` |
 | `data/excluded.csv` | Recorded segments that `times.py` leaves out. Written by hand |
 | `data/measured.csv` | Real fight times with the rules they were played under, used to calibrate the model |
 | `data/travel.csv` | Real travel times between bosses, with the sword rule |
 
-In `roster.csv`, `emoji` and `label` are the icon and the name in LiveSplit. `place` is a part of the world in one state: the castle is `castle` by day, `castle_owl` during the Owl invasion and `ministry` during the Interior Ministry's, and the burning Outskirts are `burning`. `idol` is the run in seconds from the boss's own idol, left empty when no idol near it is lit before you get there. `npcs` lists the param rows of the fight. `x2` overrides the number of health bars and `@7120` overrides the scaling area. Bosses that share a `group` are alternatives: All Unique Bosses needs one of them. `after` lists the bosses that must be dead first, and `gone_after` the bosses that make this one disappear once all of them are dead. `ending` marks a boss that only one ending has: the castle Owl is `normal`, Emma and Isshin Ashina are `shura`. A boss that needs one of the other ending's bosses first is left out too.
+In `roster.csv`, `emoji` and `label` are the icon and the name in LiveSplit. `place` is a part of the world in one state: the castle is `castle` by day, `castle_owl` during the Owl invasion and `ministry` during the Interior Ministry's, and the burning Outskirts are `burning`. `idol` is the run in seconds from the boss's own idol, left empty when no idol near it is lit before you get there. `npcs` lists the param rows of the fight, and `entity` is the boss's id in the map, for its position. `x2` overrides the number of health bars and `@7120` overrides the scaling area. Bosses that share a `group` are alternatives: All Unique Bosses needs one of them. `after` lists the bosses that must be dead first, and `gone_after` the bosses that make this one disappear once all of them are dead. `ending` marks a boss that only one ending has: the castle Owl is `normal`, Emma and Isshin Ashina are `shura`, and the Reflection refights `reflection`. A boss that needs one of the other ending's bosses first is left out too.
 
 Every memory boss of the ending is required, and so is everything its `after` leads back to: those are the road-blocks, and their `gone_after` never matters. On Shura, Emma and Isshin Ashina come last, because choosing Shura ends the game. All Unique Bosses adds a choice for every group without a required boss, and All Bosses requires every boss of the ending.
 
@@ -150,7 +153,7 @@ The entry times, and most idol times, come from one run's trips minus a guessed 
 - Pickups, dialogues, Confetti and Gachiin's Sugar supply, skill points and stealth deathblows are not modelled, so Sword Only and Sword-Based give the same times until both have recorded runs.
 - No skills only removes the carps. Losing Mikiri slows fights down more than that.
 - Shura assumes every boss that needs only the four memories before the castle Owl (Masanaga, Vilehand, Ungo) is still there before you choose Shura. That has not been checked.
-- Monkeys, Armored Warrior and Divine Dragon are gimmick fights and count as zero seconds.
+- Monkeys, Armored Warrior and Divine Dragon are gimmick fights and count as zero seconds. So do the Reflection refights, until their maps are unpacked and their `npcs` filled in, and their `after` is a guess.
 - Unlock rules in `roster.csv` come from glitchless community routes and guesses, and need checking.
 - The search keeps only the best partial routes. A higher `--width` can still find a slightly faster one.
 - Guardian Ape's second phase uses the stats of the first.

@@ -47,6 +47,8 @@ GROUP = {k: r["group"] for k, r in ROSTER.items()}
 LINES = {(r["from"], r["to"]): float(r["seconds"] or WALK) for r in read("lines.csv")}
 ENTRY = {r["place"]: float(r["entry"]) for r in read("places.csv")}
 BEFORE = {k: frozenset(a for a, b in LINES if b == k) for k in ROSTER}  # bosses whose line leads to this one
+SPOTS = {r["key"]: (r["x"], r["y"], r["z"]) for r in read("positions.csv")}  # where each boss stands, from extract.py
+BOX = 8  # metres: a position split fires within this distance of the boss on every axis
 
 
 @dataclass(frozen=True)
@@ -296,32 +298,50 @@ def rules_table(plan):
     return "\n".join(lines)
 
 
+def start_trigger(key, since_teleport):
+    """Return (SoulSplitter trigger, description suffix) for the split that starts a fight.
+
+    A start flag of "box", no start flag, or a shared miniboss flag that a boss since the last teleport has already
+    set (the game only clears it on a teleport) is replaced by a box around where the boss stands. Without a position
+    the split is manual. SoulSplitter waits at a manual split until you split, and the kill split after it waits too.
+    """
+    flag = ROSTER[key]["start_flag"]
+    if flag and flag != "box" and flag not in since_teleport:
+        return flag_trigger(flag), ""
+    if key in SPOTS:
+        x, y, z = SPOTS[key]
+        trigger = (
+            "<TimingType>Immediate</TimingType><SplitType>Position</SplitType>"
+            f"<PositionViewModel><Position><X>{x}</X><Y>{y}</Y><Z>{z}</Z></Position>"
+            f"<Size>{BOX}</Size></PositionViewModel>"
+        )
+        return trigger, " (position)"
+    manual = (
+        '<TimingType p10:nil="true" xmlns:p10="http://www.w3.org/2001/XMLSchema-instance" />'
+        "<SplitType>Manual</SplitType>"
+    )
+    return manual, " (manual)"
+
+
+def flag_trigger(flag):
+    """Return a SoulSplitter trigger that splits when an event flag turns on."""
+    return f"<TimingType>Immediate</TimingType><SplitType>Flag</SplitType><FlagModel><Flag>{flag}</Flag></FlagModel>"
+
+
 def soulsplitter(order):
     """Return SoulSplitter v2 settings that split at the start and the end of every fight.
 
-    Bosses without a known flag get a manual start split, and so do bosses whose shared miniboss start flag
-    a boss since the last teleport has already set: the game only clears it on a teleport.
+    SoulSplitter v2 only watches the current split, so a split that never fires holds back every later one.
     """
     splits = ""
     since_teleport = set()
     for previous, key in zip(("start", *order[:-1]), order, strict=True):
         if (previous, key) not in LINES:
             since_teleport = set()
-        for kind in ("start", "kill"):
-            flag = ROSTER[key][f"{kind}_flag"]
-            if kind == "start" and flag in since_teleport:
-                flag = ""
-            if flag:
-                trigger = (
-                    "<TimingType>Immediate</TimingType><SplitType>Flag</SplitType>"
-                    f"<FlagModel><Flag>{flag}</Flag></FlagModel>"
-                )
-            else:
-                trigger = (
-                    '<TimingType p10:nil="true" xmlns:p10="http://www.w3.org/2001/XMLSchema-instance" />'
-                    "<SplitType>Manual</SplitType>"
-                )
-            splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>{kind}: {key}</Description></Split>\n"
+        trigger, note = start_trigger(key, since_teleport)
+        splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>start: {key}{note}</Description></Split>\n"
+        trigger = flag_trigger(ROSTER[key]["kill_flag"])
+        splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>kill: {key}</Description></Split>\n"
         since_teleport.add(ROSTER[key]["start_flag"])
     return (
         "<SoulSplitterSettings><Version>2.0.48</Version><Language>English</Language><DropModType>None</DropModType>"

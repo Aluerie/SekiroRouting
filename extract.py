@@ -1,4 +1,4 @@
-"""Read boss stats and time-of-day scaling from Sekiro's params into CSV files.
+"""Read boss stats and time-of-day scaling from Sekiro's params, and where bosses stand from its maps, into CSVs.
 
 Game and Smithbox paths are set in gamedata/paths.py.
 """
@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from gamedata.msb import maps, position
 from gamedata.params import param
 
 DATA = Path(__file__).parent / "data"
@@ -71,6 +72,16 @@ def main():
     write("scaling.csv", ["area", "step", "charm", "charmless"], scaling)
     power = [[ap, f"{effects[160000 + ap]['physicsAttackRate']:g}"] for ap in range(1, 22)]
     write("attack_power.csv", ["ap", "multiplier"], power)
+
+    # Where each boss with an entity id in the roster stands, for SoulSplitter's position splits.
+    spots = []
+    for r in roster:
+        if r["entity"]:
+            spot = next(filter(None, (position(m, int(r["entity"])) for m in maps())), None)
+            if spot is None:
+                sys.exit(f"roster.csv: entity {r['entity']} of {r['key']} is in no map")
+            spots.append([r["key"], *(f"{v:.2f}" for v in spot)])
+    write("positions.csv", ["key", "x", "y", "z"], spots)
 
 
 if __name__ == "__main__":

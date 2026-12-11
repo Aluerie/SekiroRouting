@@ -50,8 +50,8 @@ ENTRY = {r["place"]: float(r["entry"]) for r in read("places.csv")}
 BEFORE = {k: frozenset(a for a, b in LINES if b == k) for k in ROSTER}  # bosses whose line leads to this one
 SPOTS = {r["key"]: (r["x"], r["y"], r["z"]) for r in read("positions.csv")}  # where each boss stands, from extract.py
 BOX = 8  # metres: a position split fires within this distance of the boss on every axis
-# A spot to reach before a boss, because the way there passes the boss before the fight: {boss: (spot key, label)}.
-WAYPOINTS = {r["boss"]: (r["key"], r["label"]) for r in read("waypoints.csv")}
+# A spot to reach before a boss, because the way there passes the boss before the fight: {boss: row}.
+WAYPOINTS = {r["boss"]: r for r in read("waypoints.csv")}
 
 
 @dataclass(frozen=True)
@@ -312,7 +312,7 @@ def start_trigger(key, since_teleport):
     if flag and flag != "box" and flag not in since_teleport:
         return flag_trigger(flag), ""
     if key in SPOTS:
-        return position_trigger(key), " (position)"
+        return position_trigger(*SPOTS[key]), " (position)"
     manual = (
         '<TimingType p10:nil="true" xmlns:p10="http://www.w3.org/2001/XMLSchema-instance" />'
         "<SplitType>Manual</SplitType>"
@@ -320,13 +320,15 @@ def start_trigger(key, since_teleport):
     return manual, " (manual)"
 
 
-def position_trigger(spot):
-    """Return a SoulSplitter trigger that splits when the player enters the box around a spot of positions.csv."""
-    x, y, z = SPOTS[spot]
+def position_trigger(x, y, z, size=BOX, timing="Immediate"):
+    """Return a SoulSplitter trigger that splits when the player enters the box of size metres around a spot.
+
+    timing is Immediate, OnLoading or OnBlackscreen (wait for the next loading or black screen after that).
+    """
     return (
-        "<TimingType>Immediate</TimingType><SplitType>Position</SplitType>"
+        f"<TimingType>{timing}</TimingType><SplitType>Position</SplitType>"
         f"<PositionViewModel><Position><X>{x}</X><Y>{y}</Y><Z>{z}</Z></Position>"
-        f"<Size>{BOX}</Size></PositionViewModel>"
+        f"<Size>{size}</Size></PositionViewModel>"
     )
 
 
@@ -346,9 +348,9 @@ def soulsplitter(order):
         if (previous, key) not in LINES:
             since_teleport = set()
         if key in WAYPOINTS:
-            spot, _ = WAYPOINTS[key]
-            trigger = position_trigger(spot)
-            splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>via: {spot}</Description></Split>\n"
+            w = WAYPOINTS[key]
+            trigger = position_trigger(w["x"], w["y"], w["z"], w["size"], w["timing"])
+            splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>via: {w['key']}</Description></Split>\n"
         trigger, note = start_trigger(key, since_teleport)
         splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>start: {key}{note}</Description></Split>\n"
         trigger = flag_trigger(ROSTER[key]["kill_flag"])
@@ -385,7 +387,7 @@ def segment_name(kind, key):
     LiveSplit's subsplit syntax puts them in one group: "-" starts a subsplit and "{group}" names the group it ends.
     """
     if kind == "via":
-        return f"-Via {WAYPOINTS[key][1]}"
+        return f"-{WAYPOINTS[key]['label']}"
     label = ROSTER[key]["label"]
     return f"-To {label}" if kind == "go" else f"{{{label}}} Fight"
 
@@ -483,7 +485,7 @@ def main(bosses, shura, udb, no_skills, sword_only, route_file, before, width, f
         line = f"{time_of_day(key, done):8} {plan.attack_power(done):<3} {go:4.0f}{'*' if real_go else ' '} {fight}  "
         line += ROSTER[key]["name"]
         if flags:
-            via = f"via {WAYPOINTS[key][0]}, " if key in WAYPOINTS else ""
+            via = f"via {WAYPOINTS[key]['key']}, " if key in WAYPOINTS else ""
             line += f"  [{via}start {ROSTER[key]['start_flag'] or 'manual'}, kill {ROSTER[key]['kill_flag']}]"
         print(line)
         last = key

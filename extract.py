@@ -72,15 +72,13 @@ def main():
     power = [[ap, f"{effects[160000 + ap]['physicsAttackRate']:g}"] for ap in range(1, 22)]
     write("attack_power.csv", ["ap", "multiplier"], power)
 
-    # Where each boss with an entity id in the roster, and each waypoint, stands, for SoulSplitter's position splits.
-    with open(DATA / "waypoints.csv", encoding="utf-8") as f:
-        waypoints = list(csv.DictReader(f))
+    # Where each boss with an entity id in the roster stands, for SoulSplitter's position splits.
     spots = []
-    for r in roster + waypoints:
+    for r in roster:
         if r["entity"]:
             spot = next(filter(None, (position(m, int(r["entity"])) for m in maps())), None)
             if spot is None:
-                sys.exit(f"entity {r['entity']} of {r['key']} is in no map")
+                sys.exit(f"roster.csv: entity {r['entity']} of {r['key']} is in no map")
             spots.append([r["key"], *(f"{v:.2f}" for v in spot)])
     write("positions.csv", ["key", "x", "y", "z"], spots)
 

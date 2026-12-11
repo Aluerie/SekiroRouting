@@ -1,2 +1,6 @@
 file,attempt,segment,why
 Sekiro AUB.lss,1,-To Gyoubu,AFK during the trip
+Sekiro ABMB+E Sword.lss,1,-To Yamauchi,flag 9201 split when Yamauchi noticed you on the way to Kuro
+Sekiro ABMB+E Sword.lss,1,{Yamauchi} Fight,includes the trip to Kuro and back
+Sekiro ABMB+E Sword.lss,2,-To Yamauchi,the position box split on the way to Kuro
+Sekiro ABMB+E Sword.lss,2,{Yamauchi} Fight,includes the trip to Kuro and back

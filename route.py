@@ -50,6 +50,8 @@ ENTRY = {r["place"]: float(r["entry"]) for r in read("places.csv")}
 BEFORE = {k: frozenset(a for a, b in LINES if b == k) for k in ROSTER}  # bosses whose line leads to this one
 SPOTS = {r["key"]: (r["x"], r["y"], r["z"]) for r in read("positions.csv")}  # where each boss stands, from extract.py
 BOX = 8  # metres: a position split fires within this distance of the boss on every axis
+# A spot to reach before a boss, because the way there passes the boss before the fight: {boss: (spot key, label)}.
+WAYPOINTS = {r["boss"]: (r["key"], r["label"]) for r in read("waypoints.csv")}
 
 
 @dataclass(frozen=True)
@@ -310,18 +312,22 @@ def start_trigger(key, since_teleport):
     if flag and flag != "box" and flag not in since_teleport:
         return flag_trigger(flag), ""
     if key in SPOTS:
-        x, y, z = SPOTS[key]
-        trigger = (
-            "<TimingType>Immediate</TimingType><SplitType>Position</SplitType>"
-            f"<PositionViewModel><Position><X>{x}</X><Y>{y}</Y><Z>{z}</Z></Position>"
-            f"<Size>{BOX}</Size></PositionViewModel>"
-        )
-        return trigger, " (position)"
+        return position_trigger(key), " (position)"
     manual = (
         '<TimingType p10:nil="true" xmlns:p10="http://www.w3.org/2001/XMLSchema-instance" />'
         "<SplitType>Manual</SplitType>"
     )
     return manual, " (manual)"
+
+
+def position_trigger(spot):
+    """Return a SoulSplitter trigger that splits when the player enters the box around a spot of positions.csv."""
+    x, y, z = SPOTS[spot]
+    return (
+        "<TimingType>Immediate</TimingType><SplitType>Position</SplitType>"
+        f"<PositionViewModel><Position><X>{x}</X><Y>{y}</Y><Z>{z}</Z></Position>"
+        f"<Size>{BOX}</Size></PositionViewModel>"
+    )
 
 
 def flag_trigger(flag):
@@ -339,6 +345,10 @@ def soulsplitter(order):
     for previous, key in zip(("start", *order[:-1]), order, strict=True):
         if (previous, key) not in LINES:
             since_teleport = set()
+        if key in WAYPOINTS:
+            spot, _ = WAYPOINTS[key]
+            trigger = position_trigger(spot)
+            splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>via: {spot}</Description></Split>\n"
         trigger, note = start_trigger(key, since_teleport)
         splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>start: {key}{note}</Description></Split>\n"
         trigger = flag_trigger(ROSTER[key]["kill_flag"])
@@ -364,11 +374,18 @@ def icon(emoji):
     return f"<Icon><![CDATA[{base64.b64encode(data).decode()}]]></Icon>"
 
 
-def segment_name(kind, key):
-    """Return the name of a travel ("go") or fight ("kill") segment.
+def segment_kinds(key):
+    """Return the kinds of segment a boss gets: a waypoint ("via") if it has one, travel ("go") and fight ("kill")."""
+    return ("via", "go", "kill") if key in WAYPOINTS else ("go", "kill")
 
-    LiveSplit's subsplit syntax puts both in one group: "-" starts a subsplit and "{group}" names the group it ends.
+
+def segment_name(kind, key):
+    """Return the name of a waypoint ("via"), travel ("go") or fight ("kill") segment.
+
+    LiveSplit's subsplit syntax puts them in one group: "-" starts a subsplit and "{group}" names the group it ends.
     """
+    if kind == "via":
+        return f"-Via {WAYPOINTS[key][1]}"
     label = ROSTER[key]["label"]
     return f"-To {label}" if kind == "go" else f"{{{label}}} Fight"
 
@@ -376,16 +393,18 @@ def segment_name(kind, key):
 def livesplit(order, rules):
     """Return a LiveSplit file with a travel segment and a fight segment per boss, split by SoulSplitter v2.
 
+    A boss with a waypoint gets a segment for the way to it first.
+
     The rules are kept in a custom variable. The category stays empty, because LiveSplit 1.8.37 can freeze at
     startup while it looks one up on speedrun.com.
     """
     segments = "".join(
         f"<Segment><Name>{escape(segment_name(kind, key))}</Name>"
-        f"{icon(TRAVEL_EMOJI if kind == 'go' else ROSTER[key]['emoji'])}"
+        f"{icon(ROSTER[key]['emoji'] if kind == 'kill' else TRAVEL_EMOJI)}"
         '<SplitTimes><SplitTime name="Personal Best" /></SplitTimes>'
         "<BestSegmentTime /><SegmentHistory /></Segment>\n"
         for key in order
-        for kind in ("go", "kill")
+        for kind in segment_kinds(key)
     )
     variables = (
         f'<CustomVariables><Variable name="{RULES_VARIABLE}">{escape(rules.text())}</Variable></CustomVariables>'
@@ -464,7 +483,8 @@ def main(bosses, shura, udb, no_skills, sword_only, route_file, before, width, f
         line = f"{time_of_day(key, done):8} {plan.attack_power(done):<3} {go:4.0f}{'*' if real_go else ' '} {fight}  "
         line += ROSTER[key]["name"]
         if flags:
-            line += f"  [start {ROSTER[key]['start_flag'] or 'manual'}, kill {ROSTER[key]['kill_flag']}]"
+            via = f"via {WAYPOINTS[key][0]}, " if key in WAYPOINTS else ""
+            line += f"  [{via}start {ROSTER[key]['start_flag'] or 'manual'}, kill {ROSTER[key]['kill_flag']}]"
         print(line)
         last = key
     print(f"\nTotal: {total / 60:.1f} min. Bosses with a real fight time: {len(plan.paces)}.")

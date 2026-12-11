@@ -5,6 +5,7 @@
 Start splits that would misfire are now Position splits around where the boss stands (`route.py`, `positions.csv`). Check them in the next run:
 
 - [ ] Position boxes (8 m): Yamauchi, Tenzen, Juzou 1, Juzou 2, Shizu. Does each fire when the real fight starts, and not when you first see the boss? Tune `BOX` in `route.py`, or give a boss its own spot.
+- [ ] Waypoint `-Via Kuro` (8 m box at Kuro's spot): does it fire in his room, and Yamauchi's box only on the way back with the sword? Yamauchi's box fired on the first pass in attempt 2 of `Sekiro ABMB+E Sword.lss`. Do Tenzen, Juzou 1 and Shizu need a waypoint too?
 - [ ] Flags never tested: Seven Spears `9202`, Yashariku `9204`, the deathblow kill flags of the memory bosses, and the Reflection flags.
 - [ ] Ako's kill split and Sword Saint Isshin's kill split stayed empty in the first All Bosses run, although their flags look right in the event scripts. Find out why.
 

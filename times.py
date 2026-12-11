@@ -2,8 +2,9 @@
 
 Each file's rules come from its "Rules" custom variable, and every time is recorded with them. Unfinished attempts
 count too. A skipped or misfired travel split is left out, and so is the fight after it, because its time then
-includes the travel. So are the segments listed in data/excluded.csv, such as a trip with a break in it. Fights go
-to data/measured.csv and travel times to data/travel.csv, replacing both.
+includes the travel. So are the segments listed in data/excluded.csv, such as a trip with a break in it. A waypoint
+segment counts as part of the travel after it. Fights go to data/measured.csv and travel times to data/travel.csv,
+replacing both.
 """
 
 import csv
@@ -14,7 +15,7 @@ from pathlib import Path
 import click
 
 from model import DATA, ROSTER, read
-from route import RULES_VARIABLE, Plan, Rules, segment_name, time_of_day
+from route import RULES_VARIABLE, Plan, Rules, segment_kinds, segment_name, time_of_day
 
 MISFIRE = 2.0  # seconds: a shorter travel segment was split by a flag left over from the previous fight
 
@@ -39,23 +40,33 @@ def collect(root, clock, excluded=frozenset()):
     rules = read_rules(root)
     plan = Plan(rules)
     tags = ["1" if rules.skills else "0", rules.sword]
-    names = {segment_name(kind, key): (kind, key) for key in ROSTER for kind in ("go", "kill")}
+    names = {segment_name(kind, key): (kind, key) for key in ROSTER for kind in segment_kinds(key)}
     fights, travel = [], []
     skipped, previous, done = set(), "start", frozenset()
+    via = {}  # attempt id: seconds of the waypoint segment before this travel
     for segment in root.iter("Segment"):
         name = segment.findtext("Name", "").strip()
         if name not in names:
             raise SystemExit(f"Unknown segment name: {name}")
         kind, key = names[name]
+        if kind == "via":
+            # A skipped waypoint split needs nothing: the travel time after it covers both.
+            for time in segment.iterfind("SegmentHistory/Time"):
+                value, attempt = time.findtext(clock), time.get("id")
+                if value is not None:
+                    via[attempt] = to_seconds(value)
+                    if (name, attempt) in excluded:
+                        skipped.add(attempt)
+            continue
         samples, now_skipped = [], set()
         for time in segment.iterfind("SegmentHistory/Time"):
-            value = time.findtext(clock)
+            value, attempt = time.findtext(clock), time.get("id")
             if value is None or (kind == "go" and to_seconds(value) < MISFIRE):
-                now_skipped.add(time.get("id"))
+                now_skipped.add(attempt)
             # After a skipped split the time covers two segments.
-            elif time.get("id") not in skipped and (name, time.get("id")) not in excluded:
-                samples.append(to_seconds(value))
-        skipped = now_skipped
+            elif attempt not in skipped and (name, attempt) not in excluded:
+                samples.append(to_seconds(value) + (via.get(attempt, 0) if kind == "go" else 0))
+        skipped, via = now_skipped, {}
         if samples:
             median = f"{statistics.median(samples):.1f}"
             if kind == "kill":

@@ -371,7 +371,10 @@ def icon_path(emoji):
 
 def icon(emoji):
     """Return an emoji as a LiveSplit icon element."""
-    png = icon_path(emoji).read_bytes()
+    path = icon_path(emoji)
+    if not path.exists():
+        raise click.ClickException(f"No icon for {emoji}: run `uv run icons.py` first.")
+    png = path.read_bytes()
     data = ICON_HEADER + len(png).to_bytes(4, "little") + b"\2" + png + b"\x0b"
     return f"<Icon><![CDATA[{base64.b64encode(data).decode()}]]></Icon>"
 
@@ -379,6 +382,13 @@ def icon(emoji):
 def segment_kinds(key):
     """Return the kinds of segment a boss gets: a waypoint ("via") if it has one, travel ("go") and fight ("kill")."""
     return ("via", "go", "kill") if key in WAYPOINTS else ("go", "kill")
+
+
+def segment_emoji(kind, key):
+    """Return the icon emoji of a waypoint ("via"), travel ("go") or fight ("kill") segment."""
+    if kind == "via":
+        return WAYPOINTS[key]["emoji"]
+    return ROSTER[key]["emoji"] if kind == "kill" else TRAVEL_EMOJI
 
 
 def segment_name(kind, key):
@@ -402,7 +412,7 @@ def livesplit(order, rules):
     """
     segments = "".join(
         f"<Segment><Name>{escape(segment_name(kind, key))}</Name>"
-        f"{icon(ROSTER[key]['emoji'] if kind == 'kill' else TRAVEL_EMOJI)}"
+        f"{icon(segment_emoji(kind, key))}"
         '<SplitTimes><SplitTime name="Personal Best" /></SplitTimes>'
         "<BestSegmentTime /><SegmentHistory /></Segment>\n"
         for key in order

@@ -1,4 +1,4 @@
-"""Draw every emoji of roster.csv as a colour PNG into the icons folder, using headless Microsoft Edge."""
+"""Draw every emoji of roster.csv and waypoints.csv as a colour PNG into the icons folder, using headless Edge."""
 
 import base64
 import json
@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from model import ROSTER
-from route import ICONS, TRAVEL_EMOJI, icon_path
+from route import ICONS, TRAVEL_EMOJI, WAYPOINTS, icon_path
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 SIZE = 64
@@ -31,7 +31,7 @@ document.getElementById("out").textContent = JSON.stringify(result);
 
 def main():
     """Render all emojis in one page and save them."""
-    emojis = sorted({r["emoji"] for r in ROSTER.values()} | {TRAVEL_EMOJI})
+    emojis = sorted({r["emoji"] for r in [*ROSTER.values(), *WAYPOINTS.values()]} | {TRAVEL_EMOJI})
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         page = Path(folder) / "page.html"
         page.write_text(

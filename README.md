@@ -118,11 +118,11 @@ uv run --group extract extract.py
 | `model.py` | Fight time from HP, posture, posture recovery, time of day and Attack Power |
 | `route.py` | Searches the legal orders and prints the fastest one it finds |
 | `times.py` | Reads fight and travel times from LiveSplit splits |
-| `icons.py` | Draws the emojis of `roster.csv` into `icons/`. Run it after changing one |
+| `icons.py` | Draws the emojis of `roster.csv` and `waypoints.csv` into `icons/`. Run it after changing one |
 | `data/roster.csv` | Bosses, groups, places, idol runs, unlock rules and event flags. Written by hand |
 | `data/lines.csv` | Trips walked from one boss to the next without a teleport. Written by hand |
 | `data/places.csv` | How long the first run through each place takes. Written by hand |
-| `data/waypoints.csv` | Spots to reach before a boss, with the box and timing of their position split. Written by hand |
+| `data/waypoints.csv` | Spots to reach before a boss, with the icon, box and timing of their position split. Written by hand |
 | `data/positions.csv` | Where each boss with an `entity` stands, for position splits. Written by `extract.py` |
 | `data/excluded.csv` | Recorded segments that `times.py` leaves out. Written by hand |
 | `data/measured.csv` | Real fight times with the rules they were played under, used to calibrate the model |

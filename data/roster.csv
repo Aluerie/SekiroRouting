@@ -1,16 +1,16 @@
 key,name,emoji,label,group,npcs,memory,place,idol,after,gone_after,start_flag,kill_flag,ending,entity
-yamauchi,Leader Shigenori Yamauchi,⚔️,Yamauchi,general,10201000,0,tutorial,,,genichiro_tutorial,box,11120390,,1120250
+yamauchi,Leader Shigenori Yamauchi,🐓,Yamauchi,general,10201000,0,tutorial,,,genichiro_tutorial,box,11120390,,1120250
 genichiro_tutorial,Genichiro (Tutorial),🏹,Genichiro (Tut.),genichiro_tutorial,71000000,0,tutorial,,,,11125810,11120800,,
-kawarada,General Kawarada,⚔️,Kawarada,general,10200000,0,outskirts,36,genichiro_tutorial,dragon,9201,11100300,,1100300
+kawarada,General Kawarada,🐓,Kawarada,general,10200000,0,outskirts,36,genichiro_tutorial,dragon,9201,11100300,,1100300
 ogre_1,Chained Ogre (Outskirts),👹,Ogre 1,ogre,50202000,0,outskirts,,genichiro_tutorial,dragon,9203,11100310,,1100310
-tenzen,General Tenzen,⚔️,Tenzen,general,10200010,0,outskirts,,ogre_1,dragon,box,11100301,,1100301
+tenzen,General Tenzen,🐓,Tenzen,general,10200010,0,outskirts,,ogre_1,dragon,box,11100301,,1100301
 ako,Headless Ako,👻,Ako,headless,13500000,0,outskirts,22,ogre_1,,9204,11100330,,1100330
 gyoubu,Gyoubu,🏇,Gyoubu,gyoubu,50800000,1,outskirts,,ogre_1,,11105801,11100800,,
 enshin,Enshin of Misen,🥋,Enshin,enshin,10500001,0,hirata_1,,genichiro_tutorial,,9201,11000330,,1000330
 juzou_1,Juzou,🍺,Juzou 1,drunkard,10700000,0,hirata_1,,enshin,,box,11000300,,1000300
 butterfly,Lady Butterfly,🦋,Lady Butterfly,butterfly,50900000+50900001,1,hirata_1,,juzou_1,,11005801,11000800,,
 bull_1,Blazing Bull,🐂,Blazing Bull,bull,13700000,0,castle,,gyoubu,dragon,9203,11110440,,1110440
-matsumoto,General Matsumoto,⚔️,Matsumoto,general,10202000,0,castle,,bull_1,genichiro+monkeys+ape+fake_monk,9201,11110410,,1110410
+matsumoto,General Matsumoto,🐓,Matsumoto,general,10202000,0,castle,,bull_1,genichiro+monkeys+ape+fake_monk,9201,11110410,,1110410
 genichiro,Genichiro (Castle),⚡,Genichiro,genichiro,71001000+71100000,1,castle,15,bull_1,,11115801,11110800,,
 elite_1,Ashina Elite Jinsuke,🗡️,Elite 1,elite,14000200,0,castle,,bull_1,genichiro+monkeys+ape+fake_monk,9201,11110504,,1110504
 spears_1,Seven Spears Shikibu,🍢,Seven Spears 1,seven_spears,10210000,0,reservoir,7,bull_1,dragon,9202,11120530,,1120530

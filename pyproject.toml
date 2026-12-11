@@ -1,0 +1,37 @@
+[project]
+name = "SekiroRouting"
+version = "0.1.0"
+description = "Fastest no-hit boss routes for Sekiro, and LiveSplit splits with autosplits for them"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "click>=8.5.1",
+]
+
+[dependency-groups]
+# extract.py: Sekiro's game-file readers (gamedata).
+extract = ["sekirobossai @ git+https://github.com/Aluerie/SekiroBossAI"]
+dev = ["ruff", "ty"]
+
+[tool.uv]
+# Not a package to install: scripts and their data.
+package = false
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, Pyflakes
+    "I",            # import order
+    "UP",           # pyupgrade
+    "B",            # bugbear
+    "SIM",          # simplify
+    "C4",           # comprehensions
+    "PTH",          # pathlib over os.path
+    "RUF",
+]
+ignore = [
+    "RUF001",  # en dashes and › in strings are meant
+    "PTH123",  # open(..., newline="") is fine
+]

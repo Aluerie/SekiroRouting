@@ -13,6 +13,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 import click
+
 from model import AP, ROSTER, read, seconds
 from model import paces as measured_paces
 

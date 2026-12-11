@@ -1,8 +1,10 @@
-# 🧮 Routing calculator
+# 🧮 SekiroRouting
 
 Searches for the fastest order of a no-hit boss run in Sekiro, NG+0, charmless, with the Demon Bell. It picks both the order and which version of each repeated boss to fight (which Headless, which Shichimen, and so on).
 
-Besides the standard library, the scripts only need click for their command lines. Nothing here is published on the website.
+It also writes LiveSplit splits for the route, with autosplits, and reads the times back to calibrate itself.
+
+Besides the standard library, the scripts only need click for their command lines. `extract.py` also needs the game-file readers of [SekiroBossAI](https://github.com/Aluerie/SekiroBossAI) (see [Reading the game files](#-reading-the-game-files)).
 
 ## 📜 Rules of the run
 
@@ -27,50 +29,50 @@ Splits written by `route.py` keep their rules in the LiveSplit custom variable `
 Print the best route:
 
 ```sh
-uv run routing/route.py
+uv run route.py
 ```
 
 Pick other rules:
 
 ```sh
-uv run routing/route.py --bosses all --no-skills --sword-only
+uv run route.py --bosses all --no-skills --sword-only
 ```
 
 Compare the estimated time of every category, ending, levelling and skills choice (takes about a minute):
 
 ```sh
-uv run routing/route.py --compare
+uv run route.py --compare
 ```
 
 Force an order, to see what it costs:
 
 ```sh
-uv run routing/route.py --before owl butterfly
+uv run route.py --before owl butterfly
 ```
 
 Print what every boss needs, what it blocks and when it disappears, as a Markdown table:
 
 ```sh
-uv run routing/route.py --rules
+uv run route.py --rules
 ```
 
 Show the autosplitter flags for the start and the end of every fight:
 
 ```sh
-uv run routing/route.py --flags
+uv run route.py --flags
 ```
 
 Write LiveSplit splits for the route, then read the times back:
 
 ```sh
-uv run routing/route.py --lss "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
-uv run routing/times.py "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
+uv run route.py --lss "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
+uv run times.py "C:/_GAMES/Sekiro Helpers/Sekiro AUB.lss"
 ```
 
 Write splits for a route of your own instead of the searched one:
 
 ```sh
-uv run routing/route.py --bosses all --route "my route.txt" --lss "C:/_GAMES/Sekiro Helpers/Sekiro AB.lss"
+uv run route.py --bosses all --route "my route.txt" --lss "C:/_GAMES/Sekiro Helpers/Sekiro AB.lss"
 ```
 
 The route file lists one boss per line, by its key, name or LiveSplit label (`--rules` lists them all). Blank lines and anything after a `#` are ignored. Nothing checks the order. The rule options only set the `Rules` variable of the splits, so `times.py` files the times under the right category.
@@ -97,23 +99,24 @@ The flags come from the game's event scripts. The Seven Spears' `9202`, Yasharik
 
 ## 😵 Hits
 
-`hits.py` copies the hits from AutoHitCounter to LiveSplit, as the custom variables `Hits` (current split) and `Total Hits` (current run). A *Text* component in the layout with *Custom Variable* checked shows them. AutoHitCounter has to be running, but its profile doesn't matter.
+Hits per split come from AutoHitCounter, through [LiveSplit.AutoHitCounter](https://github.com/Aluerie/LiveSplit.AutoHitCounter). It works with any splits, these included.
+
+## 🎮 Reading the game files
+
+`extract.py` reads boss stats, time-of-day scaling and boss positions from the game files, with `gamedata` from SekiroBossAI. The game and Smithbox paths are set in SekiroBossAI's `gamedata/paths.py`, so change them there. Run it after changing `npcs` or `entity` in `roster.csv`:
 
 ```sh
-uv run routing/hits.py --run "path/to/LiveSplit.exe" -s "splits.lss" -l "layout.lsl"
+uv run --group extract extract.py
 ```
-
-Without `--run`, it connects to a LiveSplit that is already open. It stops when LiveSplit closes.
 
 ## 🗂️ Files
 
 | File | What |
 |---|---|
-| `extract.py` | Reads the game's params and maps into `bosses.csv`, `scaling.csv`, `attack_power.csv` and `positions.csv`, through `gamedata/` |
+| `extract.py` | Reads the game's params and maps into `bosses.csv`, `scaling.csv`, `attack_power.csv` and `positions.csv`, through SekiroBossAI's `gamedata` |
 | `model.py` | Fight time from HP, posture, posture recovery, time of day and Attack Power |
 | `route.py` | Searches the legal orders and prints the fastest one it finds |
 | `times.py` | Reads fight and travel times from LiveSplit splits |
-| `hits.py` | Shows AutoHitCounter's hits in LiveSplit |
 | `icons.py` | Draws the emojis of `roster.csv` into `icons/`. Run it after changing one |
 | `data/roster.csv` | Bosses, groups, places, idol runs, unlock rules and event flags. Written by hand |
 | `data/lines.csv` | Trips walked from one boss to the next without a teleport. Written by hand |

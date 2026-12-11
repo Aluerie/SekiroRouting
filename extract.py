@@ -1,6 +1,6 @@
 """Read boss stats and time-of-day scaling from Sekiro's params, and where bosses stand from its maps, into CSVs.
 
-Game and Smithbox paths are set in gamedata/paths.py.
+Game and Smithbox paths are set in gamedata/paths.py of SekiroBossAI, installed by `uv run --group extract`.
 """
 
 import csv
@@ -8,7 +8,6 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gamedata.msb import maps, position
 from gamedata.params import param
 

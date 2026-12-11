@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import click
+
 from model import DATA, ROSTER, read
 from route import RULES_VARIABLE, Plan, Rules, segment_name, time_of_day
 

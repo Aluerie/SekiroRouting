@@ -1,0 +1,7 @@
+# Python
+.venv/
+.ruff_cache/
+__pycache__/
+
+# Windows folder icon
+desktop.ini

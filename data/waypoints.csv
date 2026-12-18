@@ -1,2 +1,3 @@
-key,boss,label,emoji,x,y,z,size,timing
-window,yamauchi,Window,🪟,-180.1029,-36.79811,362.3291,5,OnBlackscreen
+key,boss,label,emoji,flag,x,y,z,size,timing,box
+window,yamauchi,Window,🪟,,-180.1029,-36.79811,362.3291,5,OnBlackscreen,20
+underbridge,tenzen,Underbridge Valley,🗿,11100003,,,,,,15

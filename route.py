@@ -50,7 +50,8 @@ ENTRY = {r["place"]: float(r["entry"]) for r in read("places.csv")}
 BEFORE = {k: frozenset(a for a, b in LINES if b == k) for k in ROSTER}  # bosses whose line leads to this one
 SPOTS = {r["key"]: (r["x"], r["y"], r["z"]) for r in read("positions.csv")}  # where each boss stands, from extract.py
 BOX = 8  # metres: a position split fires within this distance of the boss on every axis
-# A spot to reach before a boss, because the way there passes the boss before the fight: {boss: row}.
+# A spot or a flag to reach before a boss, because the way there passes the boss before the fight: {boss: row}.
+# Its box column sets the size of the boss's position box after it, which the waypoint keeps from firing too early.
 WAYPOINTS = {r["boss"]: r for r in read("waypoints.csv")}
 
 
@@ -301,18 +302,19 @@ def rules_table(plan):
     return "\n".join(lines)
 
 
-def start_trigger(key, since_teleport):
+def start_trigger(key, since_teleport, size=BOX):
     """Return (SoulSplitter trigger, description suffix) for the split that starts a fight.
 
     A start flag of "box", no start flag, or a shared miniboss flag that a boss since the last teleport has already
-    set (the game only clears it on a teleport) is replaced by a box around where the boss stands. Without a position
-    the split is manual. SoulSplitter waits at a manual split until you split, and the kill split after it waits too.
+    set (the game only clears it on a teleport) is replaced by a box of size metres around where the boss stands.
+    Without a position the split is manual. SoulSplitter waits at a manual split until you split, and the kill split
+    after it waits too.
     """
     flag = ROSTER[key]["start_flag"]
     if flag and flag != "box" and flag not in since_teleport:
         return flag_trigger(flag), ""
     if key in SPOTS:
-        return position_trigger(*SPOTS[key]), " (position)"
+        return position_trigger(*SPOTS[key], size), " (position)"
     manual = (
         '<TimingType p10:nil="true" xmlns:p10="http://www.w3.org/2001/XMLSchema-instance" />'
         "<SplitType>Manual</SplitType>"
@@ -347,11 +349,16 @@ def soulsplitter(order):
     for previous, key in zip(("start", *order[:-1]), order, strict=True):
         if (previous, key) not in LINES:
             since_teleport = set()
+        size = BOX
         if key in WAYPOINTS:
             w = WAYPOINTS[key]
-            trigger = position_trigger(w["x"], w["y"], w["z"], w["size"], w["timing"])
+            if w["flag"]:
+                trigger = flag_trigger(w["flag"])
+            else:
+                trigger = position_trigger(w["x"], w["y"], w["z"], w["size"], w["timing"])
             splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>via: {w['key']}</Description></Split>\n"
-        trigger, note = start_trigger(key, since_teleport)
+            size = w["box"] or BOX
+        trigger, note = start_trigger(key, since_teleport, size)
         splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>start: {key}{note}</Description></Split>\n"
         trigger = flag_trigger(ROSTER[key]["kill_flag"])
         splits += f"<Split><Game>Sekiro</Game>{trigger}<Description>kill: {key}</Description></Split>\n"

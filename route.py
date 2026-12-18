@@ -262,9 +262,10 @@ def read_route(path):
     Blank lines and anything after a # are ignored.
     """
     names = {}
-    for key, row in ROSTER.items():
-        for name in (key, row["name"], row["label"]):
-            names[name.casefold()] = key
+    # Labels first, so that a key or full name wins: "Emma" is the Shura Emma's name and the Reflection Emma's label.
+    for field in ("label", "name", "key"):
+        for key, row in ROSTER.items():
+            names[(key if field == "key" else row[field]).casefold()] = key
     order = []
     for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         text = line.split("#", 1)[0].strip()

@@ -14,7 +14,7 @@ matsumoto,General Matsumoto,🐓,Matsumoto,general,10202000,0,castle,,bull_1,gen
 genichiro,Genichiro (Castle),⚡,Genichiro,genichiro,71001000+71100000,1,castle,15,bull_1,,11115801,11110800,,
 elite_1,Ashina Elite Jinsuke,🗡️,Elite 1,elite,14000200,0,castle,,bull_1,genichiro+monkeys+ape+fake_monk,9201,11110504,,1110504
 spears_1,Seven Spears Shikibu,🍢,Seven Spears 1,seven_spears,10210000,0,reservoir,7,bull_1,dragon,9202,11120530,,1120530
-longswordsman,Lone Shadow Longswordsman,🥷,Longswordsman,lone_shadow,14704000,0,reservoir,26,bull_1,dragon,9201,11120450,,1120300
+longswordsman,Lone Shadow Longswordsman,🥷,Lone Shadow 1,lone_shadow,14704000,0,reservoir,26,bull_1,dragon,9201,11120450,,1120300
 shichimen_1,Shichimen (Dungeon),🎭,Shichimen 1,shichimen,10800000,0,dungeon,,bull_1,,9204,11300200,,1300200
 armored,Armored Warrior,🛡️,Roberto,armored,,0,senpou,,bull_1,,9201,12000400,,2000400
 senun,Centipede Sen'un,🐛,Sen'un,centipede,10400000,0,senpou,,armored,,9203,12000279,,2000279
@@ -29,7 +29,7 @@ shichimen_2,Shichimen (Depths),🎭,Shichimen 2,shichimen,10802000,0,depths,,duo
 gachiin,Headless Gachiin,👻,Gachiin,headless,13502000,0,mibu,12,shirahagi,,9204,11500680,,1500680
 tokujiro,Tokujiro,🍺,Tokujiro,drunkard,10703000,0,mibu,,shirahagi,,9201,11500490,,1500490
 mist_noble,Mist Noble,🌫️,Mist Noble,mist_noble,13001000,0,mibu,,shirahagi,,9201,11500200,,1500200
-orin,O'Rin of the Water,🪕,O'Rin,orin,70000000,0,mibu,21,mist_noble,,9204,11500690,,1500690
+orin,O'Rin of the Water,🪕,O'Rin of the Water,orin,70000000,0,mibu,21,mist_noble,,9204,11500690,,1500690
 fake_monk,Corrupted Monk (Mibu),🧢,Fake Monk,fake_monk,50001000,1,mibu,,mist_noble,,11505801,11500800,,
 owl,Owl (Castle),🦉,Owl,owl,50600000,1,castle_owl,,genichiro+monkeys+ape+fake_monk,,11115851,11110850,normal,
 masanaga_1,Lone Shadow Masanaga (Castle),🥷,Masanaga 1,lone_shadow,14701006,0,castle_owl,,genichiro+monkeys+ape+fake_monk,dragon,9201,11110316,,1110316
@@ -47,13 +47,13 @@ dragon,Divine Dragon,🐲,Divine Dragon,dragon,,1,fountainhead,38,true_monk,,125
 elite_2,Ashina Elite Ujinari,🗡️,Elite 2,elite,14004200,0,ministry,40,dragon,,9201,11110511,,1110511
 ogre_2,Chained Ogre (Castle),👹,Ogre 2,ogre,50200010,0,castle_owl,,genichiro+monkeys+ape+fake_monk,,9203,11110620,,1110610
 spears_2,Seven Spears Shume,🍢,Seven Spears 2,seven_spears,10211000,0,ministry,,dragon,,9202,11120521,,1120521
-isshin,Sword Saint Isshin,😇,Isshin,isshin,71101000+54000000,1,ministry,,dragon,,11125831,11125706,,
+isshin,Sword Saint Isshin,😇,Sword Saint Isshin,isshin,71101000+54000000,1,ministry,,dragon,,11125831,11125706,,
 shigekichi,Shigekichi,🍺,Shigekichi,drunkard,10701000,0,burning,,dragon,,9201,11100480,,1100480
 demon,Demon of Hatred,😈,Demon,demon,70200000,1,burning,,dragon,,11105901,11100900,,
-emma,Emma,🩺,Emma,emma,74000010,0,castle_owl,,genichiro+monkeys+ape+fake_monk,,11115901,11115900,shura,
+emma,Emma,🩺,Shura Emma,emma,74000010,0,castle_owl,,genichiro+monkeys+ape+fake_monk,,11115901,11115900,shura,
 isshin_ashina,Isshin Ashina,🔥,Isshin Ashina,isshin_ashina,54300000,0,castle_owl,,emma,,11115921,11110920,shura,
 inner_genichiro,Inner Genichiro,⚡,Inner Geni,inner_genichiro,,0,reflection,,genichiro,,11115801,11110890,reflection,
 inner_isshin,Inner Isshin,😇,Inner Isshin,inner_isshin,,0,reflection,,isshin,,11125861,11120890,reflection,
 inner_father,Inner Father,🎅,Inner Father,inner_father,,0,reflection,,father,,11005901,11000990,reflection,
-emma_reflection,Emma (Reflection),🩺,Reflection Emma,emma_reflection,,0,reflection,,isshin,,11115901,11110900,reflection,
-isshin_ashina_reflection,Isshin Ashina (Reflection),🔥,Reflection Isshin,isshin_ashina_reflection,,0,reflection,,isshin,,11115921,11110920,reflection,
+emma_reflection,Emma (Reflection),🩺,Emma,emma_reflection,,0,reflection,,isshin,,11115901,11110900,reflection,
+isshin_ashina_reflection,Isshin Ashina (Reflection),🔥,Fire Isshin,isshin_ashina_reflection,,0,reflection,,isshin,,11115921,11110920,reflection,

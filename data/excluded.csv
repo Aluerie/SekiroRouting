@@ -6,3 +6,5 @@ Sekiro ABMB+E Sword.lss,2,-To Yamauchi,the position box split on the way to Kuro
 Sekiro ABMB+E Sword.lss,2,{Yamauchi} Fight,includes the trip to Kuro and back
 Sekiro ABMB+E Sword.lss,3,-To Tenzen,the position box split when Tenzen first noticed you on the way to the idol
 Sekiro ABMB+E Sword.lss,3,{Tenzen} Fight,includes the trip to the Underbridge Valley idol and back
+Sekiro ABMB+E Sword.lss,3,-To Juzou 1,the position box split only after the kill
+Sekiro ABMB+E Sword.lss,3,{Juzou 1} Fight,the position box split only after the kill
